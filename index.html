@@ -426,6 +426,10 @@ form.add .qchip.in{border-color:var(--accent);background:var(--accent-soft);colo
 .thist h4{margin:0 0 2px}
 .thist div{display:flex;gap:10px}
 .thist b{flex:none;min-width:70px}
+/* UI labels stay on one line: rows wrap whole buttons, a too narrow button or chip cuts with … */
+.ghost:not(.rcbtn),.chip,.tab,.editbtn,.clearbtn,.billbtn,.billtop,.danger,.catai,.chg,.qbtn,form.add button:not(.rcbtn){white-space:nowrap;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.gdone,.setbtn,.gright>span,.restbar span{white-space:nowrap}
+.item .note>span[class],.item .note .tr>span,.home .note>span[class]{white-space:nowrap;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .subs{display:grid;gap:2px;margin-top:6px}
 .sub{display:flex;align-items:center;gap:8px;font-size:14px}
 .sub.done span:not(.pchip){text-decoration:line-through;color:var(--muted)}
@@ -435,9 +439,9 @@ form.add .qchip.in{border-color:var(--accent);background:var(--accent-soft);colo
 .duerow.three{grid-template-columns:minmax(0,1fr) auto}
 .aitools{display:flex;flex-wrap:wrap;gap:8px}
 .picker .aitools{margin-top:10px}
-.aitools button,form.add .aitools button{flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
+.aitools button,form.add .aitools button{flex:1 1 auto;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 button.mic{display:inline-flex;align-items:center;justify-content:center;gap:4px}
-.aitools .aibtn{flex:1;display:flex;align-items:center;justify-content:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer;text-align:center}
+.aitools .aibtn{flex:1 1 auto;white-space:nowrap;display:flex;align-items:center;justify-content:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer;text-align:center}
 .filepick.small{padding:10px;font-size:14px}
 .aiitem{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .aiitem small.bscan{flex-basis:100%;margin-left:36px}

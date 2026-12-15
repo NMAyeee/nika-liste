@@ -1,19 +1,10 @@
 # Nika-Liste – TODO
 
 ## App
-- [x] PC/Tablet-Paket testen (v140): Eingabefeld, Knöpfe beim Überfahren, Ziehen, Mehrfachauswahl, Seitenleisten, Kachel-Leiste
-- [x] Zuhause: nach links wischen = Leeren mit Rückgängig, Chip „Wischen nach links“ (v142) – am Handy testen
-- [x] Zuhause: Reihenfolge bleibt beim Ändern stehen, „↻ Neu sortieren“ (v143) – am Handy testen
-- [x] 2–3 Spalten am PC/Tablet testen: Abhaken, Wischen, Sortieren, Bearbeiten-Modus (v116)
 
 ## Ohne KI (2026-12-09)
-- [x] Kategorien per Stichwort + eigene Zuordnungen (v128)
-- [x] Einfacher Text / Diktat per Regeln, KI nur als Rückfall (v132)
-- [x] Sorten-Vorschläge über gemeinsame Wörter (v134)
 
 ## Umzug nach NMAyeee (2026-12-09)
-- [x] Domain `nmayeee.github.io` eintragen: beide API-Schlüssel, Firebase Auth autorisierte Domains, reCAPTCHA-Schlüssel
-- [x] Alte App: Backup kopieren bzw. mit Google anmelden, dann neue App von nmayeee.github.io installieren
 
 ## Ideen (Brainstorming 2026-12-04)
 
@@ -38,23 +29,15 @@
   - [ ] am Handy testen
 - [x] Mindestbestand pro Artikel: darunter automatisch auf die Liste (v115)
   - [ ] am Handy testen
-- [x] Wochenplan: Rezepte auf Tage legen, eine Einkaufsliste für die Woche (Zutaten zusammengezählt, Vorrat abgezogen) (v144)
-  - [x] am Handy testen
-- [x] Wochenplan: Artikel ohne Rezept planen, Häkchen „Fertiggericht“ in Zuhause (v148/v149)
-  - [x] am Handy testen
-- [x] Foto pro Artikel in Zuhause, auch kompakt und im Wochenplan (v150)
-  - [x] am Handy testen
-- [x] „Was kann ich kochen?“: Rezepte nach Vorrat sortiert („fehlt nur: …“) (v152)
-  - [x] am Handy testen
 - [x] Wochenplan: Feiertage und Tage ohne Einkauf markieren, Land in den Einstellungen (v158)
   - [ ] am Handy testen
 - [ ] Optional: KI-Vorschläge aus dem Vorrat (Rezeptideen ohne gespeichertes Rezept)
-- [x] Reihenfolge im Laden: Kategorien pro Geschäft in Gang-Reihenfolge sortieren (v154)
-  - [x] am Handy testen
-- [x] Alles Sortierbare per Ziehen (Griff ⠿): Laden-Reihenfolge, Zutaten, Wochenplan, Gruppen, Listen (v155)
-  - [x] am Handy testen
 - [x] Trainingsplan als Listenart: Sätze × Wdh., Gewicht, Dauer, Pausen-Timer, „✓ Fertig“ mit Verlauf (v163)
   - [ ] am Handy testen
+- [x] Knöpfe im +-Fenster pro Listenart (v165)
+  - [x] am Handy testen
+- [x] Texte von Knöpfen und Chips einzeilig (v166)
+  - [ ] am Handy prüfen
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
 
@@ -66,6 +49,27 @@
 
 ## Done
 
+- 2026-12-15 PC/Tablet-Paket testen (v140): Eingabefeld, Knöpfe beim Überfahren, Ziehen, Mehrfachauswahl, Seitenleisten, Kachel-Leiste
+- 2026-12-15 Zuhause: nach links wischen = Leeren mit Rückgängig, Chip „Wischen nach links“ (v142) – am Handy testen
+- 2026-12-15 Zuhause: Reihenfolge bleibt beim Ändern stehen, „↻ Neu sortieren“ (v143) – am Handy testen
+- 2026-12-15 2–3 Spalten am PC/Tablet testen: Abhaken, Wischen, Sortieren, Bearbeiten-Modus (v116)
+- 2026-12-15 Kategorien per Stichwort + eigene Zuordnungen (v128)
+- 2026-12-15 Einfacher Text / Diktat per Regeln, KI nur als Rückfall (v132)
+- 2026-12-15 Sorten-Vorschläge über gemeinsame Wörter (v134)
+- 2026-12-15 Domain `nmayeee.github.io` eintragen: beide API-Schlüssel, Firebase Auth autorisierte Domains, reCAPTCHA-Schlüssel
+- 2026-12-15 Alte App: Backup kopieren bzw. mit Google anmelden, dann neue App von nmayeee.github.io installieren
+- 2026-12-15 Wochenplan: Rezepte auf Tage legen, eine Einkaufsliste für die Woche (Zutaten zusammengezählt, Vorrat abgezogen) (v144)
+- 2026-12-15 am Handy testen
+- 2026-12-15 Wochenplan: Artikel ohne Rezept planen, Häkchen „Fertiggericht“ in Zuhause (v148/v149)
+- 2026-12-15 am Handy testen
+- 2026-12-15 Foto pro Artikel in Zuhause, auch kompakt und im Wochenplan (v150)
+- 2026-12-15 am Handy testen
+- 2026-12-15 „Was kann ich kochen?“: Rezepte nach Vorrat sortiert („fehlt nur: …“) (v152)
+- 2026-12-15 am Handy testen
+- 2026-12-15 Reihenfolge im Laden: Kategorien pro Geschäft in Gang-Reihenfolge sortieren (v154)
+- 2026-12-15 am Handy testen
+- 2026-12-15 Alles Sortierbare per Ziehen (Griff ⠿): Laden-Reihenfolge, Zutaten, Wochenplan, Gruppen, Listen (v155)
+- 2026-12-15 am Handy testen
 - 2026-12-07 Google-Anmeldung am PC prüfen (dieselben Listen, Verbindung übernommen)
 - 2026-12-07 Rechnung über Foto erkennen / Foto-PDF öffnet Abrechnen – am Handy testen (v75)
 - 2026-12-07 Rechnung: Anzahl aus Zeilenbetrag, Rabatt-Zeile – am Handy testen (v76)
