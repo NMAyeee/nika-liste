@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 174;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 175;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -3176,7 +3176,7 @@
             var d = e.dataTransfer.getData('text/plain').slice(5).split('#');
             if (e.dataTransfer.getData('text/plain').slice(0, 5) === 'home:' && (l.catalog || {})[d[0]]) homeDrop.fn(d[0], d[1] === 'p'); } : null});
       })) : null,
-      !mode && k.train ? h('div', {class:'tabs scope', role:'tablist', 'aria-label':'Ansicht'}, [['ex', 'Übungen'], ['week', 'Wochenplan'], ['hist', 'Verlauf']].map(function(x){
+      !mode && k.train ? h('div', {class:'tabs scope', role:'tablist', 'aria-label':'Ansicht'}, [['today', 'Heute'], ['ex', 'Übungen'], ['week', 'Wochenplan'], ['hist', 'Verlauf']].map(function(x){
         return h('button', {type:'button', class:'tab', role:'tab', 'aria-selected': String(trainTab(l) === x[0]), text: x[1], onclick: function(){ lsSet(KEY + ':tt:' + l.id, x[0]); render(); }}); })) : null,
       // Zuhause and the training week / history show neither the progress nor the receipts.
       (!mode && homeOn(l)) || tv ? null : cnt, (!mode && homeOn(l)) || tv ? null : bar, (!mode && !homeOn(l) && !tv) || mode === 'items' ? h('div', {class:'meta'}, [chips, budget]) : null,
@@ -3210,7 +3210,7 @@
     if (mode === 'look') root.appendChild(lookSettings());
 
     if (mode || !homeOn(l) || recOn(l) || planOn(l)) homeFreeze = null;
-    if (tv) (trainTab(l) === 'hist' ? trainHistView(l) : trainTab(l) === 'week' ? trainWeekView(l) : trainTodayView(l)).forEach(function(x){ if (x) root.appendChild(x); });
+    if (tv) (trainTab(l) === 'hist' ? trainHistView(l) : trainTab(l) === 'week' ? trainWeekView(l) : trainTab(l) === 'ex' ? trainExView(l) : trainTodayView(l)).forEach(function(x){ if (x) root.appendChild(x); });
     else if (!mode && homeOn(l)) (recOn(l) ? recipeView(l) : planOn(l) ? planView(l) : homeList(l)).forEach(function(x){ if (x) root.appendChild(x); });
     // Groups sit in their own container: 2–3 columns on wide screens (CSS), one column on the phone.
     else if (mode !== 'list' && mode !== 'backup' && mode !== 'look' && mode !== 'konto'){
@@ -4242,10 +4242,10 @@
     return h('div', {class:'thist'}, [h('h4', {text:'Verlauf'})].concat(th.map(function(x){
       return h('div', null, [h('b', {text: shortDay(x.t) + x.t.slice(2, 4)}), h('span', {text: trainLine(x) || 'erledigt'})]); })));
   }
-  // Tabs of a training plan: 'ex' = Übungen, 'week' = Wochenplan (weekday cards), 'hist' = Verlauf.
+  // Tabs of a training plan: 'today' = Heute, 'ex' = Übungen (all), 'week' = Wochenplan (weekday cards), 'hist' = Verlauf.
   // A training day (group) repeats on its weekdays g.wd (1 = Mo … 7 = So) or comes once on the dates g.once (YYYY-MM-DD).
   var trainWeek = 0;
-  function trainTab(l){ return lsGet(KEY + ':tt:' + l.id) || 'ex'; }
+  function trainTab(l){ return lsGet(KEY + ':tt:' + l.id) || 'today'; }
   function isoDay(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   var WD = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
   function setWd(l, g, wd, on){
@@ -4266,7 +4266,7 @@
       h('button', {type:'button', class:'ghost', 'aria-label':'Nächste Woche', text:'›', onclick: function(){ trainWeek++; render(); }}),
       h('b', {text: 'KW ' + kw(days[0]) + ' · ' + fmt(days[0]) + '–' + fmt(days[6])})]);
     var planned = l.groups.some(function(g){ return (g.wd || []).length || (g.once || []).length; });
-    return [nav, planned ? null : h('p', {class:'hint', text:'Wähle bei einem Tag „+ Trainingstag“ – einmalig oder jede Woche. Die Trainingstage legst du unter Übungen → „Alle Übungen“ an.'}),
+    return [nav, planned ? null : h('p', {class:'hint', text:'Wähle bei einem Tag „+ Trainingstag“ – einmalig oder jede Woche. Die Trainingstage legst du im Reiter „Übungen“ an.'}),
       h('div', {class:'groups weekgrid'}, days.map(function(d){ return trainDay(l, d, td, fmt, false); }))];
   }
   function trainDay(l, d, td, fmt, solo){
@@ -4285,7 +4285,7 @@
           onclick: function(){ if (once(g)) setOnce(l, g, iso, false); else setWd(l, g, wd, false); }})]));
       if (now) its.forEach(function(i){ body.push(row(l, i)); });
       else if (!(past && log.length)) its.forEach(function(i){ var r = trainRow(i, i); if (past) r.classList.add('missed'); body.push(r); });
-      if (!its.length) body.push(h('p', {class:'hint tempty', text:'Noch keine Übungen – unter „Alle Übungen“ anlegen.'}));
+      if (!its.length) body.push(h('p', {class:'hint tempty', text:'Noch keine Übungen – im Reiter „Übungen“ anlegen.'}));
     });
     if (!gs.length && !log.length) body.push(h('div', {class:'dayinfo', text: solo ? 'Heute ist Ruhetag – oder unten einen Trainingstag wählen.' : 'Ruhetag'}));
     var free = l.groups.filter(function(g){ return gs.indexOf(g) < 0; });
@@ -4298,12 +4298,10 @@
     return h('section', {class: now && !solo ? 'today' : null}, [h('h2', null, [h('span', {text: (solo ? 'Heute · ' : '') + d.toLocaleDateString('de-AT', {weekday:'long'})}), h('span', {text: fmt(d)})]),
       h('div', {class:'list'}, body)]);
   }
-  // Übungen: today's training first; "Alle Übungen" opens every exercise to look at, change and sort.
+  // Heute: today's card of the Wochenplan on its own.
   function trainTodayView(l){
-    var all = lsGet(KEY + ':texall:' + l.id) === '1', fmt = function(d){ return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
-    return [h('div', {class:'groups'}, [trainDay(l, new Date(), dayKey(new Date()), fmt, true)]),
-      h('button', {type:'button', class:'ghost texall', 'aria-expanded': String(all), text: (all ? '▾ ' : '▸ ') + 'Alle Übungen (' + l.items.length + ') ansehen und bearbeiten',
-        onclick: function(){ lsSet(KEY + ':texall:' + l.id, all ? '0' : '1'); render(); }})].concat(all ? trainExView(l) : []);
+    var fmt = function(d){ return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
+    return [h('div', {class:'groups'}, [trainDay(l, new Date(), dayKey(new Date()), fmt, true)])];
   }
   function trainHistView(l){
     var by = {};
