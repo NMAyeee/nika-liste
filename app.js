@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 166;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 167;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -4157,7 +4157,7 @@
   var PAUSES = [0, 30, 45, 60, 90, 120, 180, 300];
   function numText(x){ return String(Math.round(x * 100) / 100).replace('.', ','); }
   function secText(s){ return s < 60 ? s + ' s' : Math.floor(s / 60) + (s % 60 ? ':' + (s % 60 < 10 ? '0' : '') + s % 60 : '') + ' min'; }
-  function dayText(t){ return t.slice(8, 10) + '.' + t.slice(5, 7) + '.'; }
+  function shortDay(t){ return t.slice(8, 10) + '.' + t.slice(5, 7) + '.'; }
   function setsText(s, wh){ return s && wh ? s + ' × ' + wh : s ? s + (s === 1 ? ' Satz' : ' Sätze') : wh ? wh + ' Wdh.' : ''; }
   function trainLine(x){ return [setsText(x.s || x.ss, x.wh), typeof x.kg === 'number' ? numText(x.kg) + ' kg' : '', typeof x.du === 'number' ? numText(x.du) + ' min' : ''].filter(Boolean).join(' · '); }
   function trainText(i){
@@ -4165,7 +4165,7 @@
     if (i.sd && !i.d && i.ss > 1) c.push(h('span', {class:'tset', text: 'Satz ' + i.sd + '/' + i.ss}));
     var pl = trainLine(i); if (pl) c.push(h('span', {class:'tplan', text: pl}));
     if (i.ps) c.push(h('span', {text: 'Pause ' + secText(i.ps)}));
-    if (last) c.push(h('span', {text: 'zuletzt ' + dayText(last.t) + (trainLine(last) ? ': ' + trainLine(last) : '')}));
+    if (last) c.push(h('span', {text: 'zuletzt ' + shortDay(last.t) + (trainLine(last) ? ': ' + trainLine(last) : '')}));
     return c.length ? h('span', {class:'tr'}, c) : null;
   }
   // One tap per set: counts it, ticks the exercise after the last set and starts the pause.
@@ -4224,7 +4224,7 @@
     var th = (i.th || []).slice().reverse();
     if (!th.length) return null;
     return h('div', {class:'thist'}, [h('h4', {text:'Verlauf'})].concat(th.map(function(x){
-      return h('div', null, [h('b', {text: dayText(x.t) + x.t.slice(2, 4)}), h('span', {text: trainLine(x) || 'erledigt'})]); })));
+      return h('div', null, [h('b', {text: shortDay(x.t) + x.t.slice(2, 4)}), h('span', {text: trainLine(x) || 'erledigt'})]); })));
   }
   function editSheet(l){
     var i = l.items.filter(function(x){ return x.id === editId; })[0];
