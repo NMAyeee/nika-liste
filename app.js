@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 170;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 171;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -409,7 +409,7 @@
     return a.kind === 'link' ? {id: a.id, kind: 'link', name: a.name, url: a.url}
       : {id: a.id, kind: 'file', name: a.name, type: a.type || '', size: a.size || 0, n: a.n || 0};
   }
-  function groupsDoc(l){ return l.groups.map(function(g){ var x = {id: g.id, t: g.t, att: (g.att || []).map(attDoc)}; if (g.wd && g.wd.length) x.wd = g.wd; return x; }); }
+  function groupsDoc(l){ return l.groups.map(function(g){ var x = {id: g.id, t: g.t, att: (g.att || []).map(attDoc)}; if (g.wd && g.wd.length) x.wd = g.wd; if (g.once && g.once.length) x.once = g.once.slice(-30); return x; }); }
 
   // Attachments: g.att = [{id, kind: 'link', name, url} | {id, kind: 'file', name, type, size, n}]. File bytes live in
   // IndexedDB on the phone; in shared lists also as base64 chunk docs lists/<id>-<k>, k < n (n = 0: not uploaded).
@@ -4242,7 +4242,7 @@
       return h('div', null, [h('b', {text: shortDay(x.t) + x.t.slice(2, 4)}), h('span', {text: trainLine(x) || 'erledigt'})]); })));
   }
   // Tabs of a training plan: '' = Woche (weekday cards like the Wochenplan), 'ex' = Übungen (the list), 'hist' = Verlauf.
-  // A training day (group) repeats on its weekdays g.wd (1 = Mo … 7 = So).
+  // A training day (group) repeats on its weekdays g.wd (1 = Mo … 7 = So) or comes once on the dates g.once (YYYY-MM-DD).
   var trainWeek = 0;
   function trainTab(l){ return kind(l).train ? lsGet(KEY + ':tt:' + l.id) || '' : 'ex'; }
   function isoDay(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -4252,6 +4252,11 @@
     if (on) g.wd = g.wd.concat([wd]).sort();
     push(l, {groups: groupsDoc(l)}); changed();
   }
+  function setOnce(l, g, iso, on){
+    g.once = (g.once || []).filter(function(x){ return x !== iso; });
+    if (on) g.once = g.once.concat([iso]).sort();
+    push(l, {groups: groupsDoc(l)}); changed();
+  }
   function trainRow(i, x){ return h('div', {class:'planrow'}, [h('span', {class:'rcbtn', text: i.n}), h('small', {class:'tline', text: trainLine(x) || ''})]); }
   function trainWeekView(l){
     var days = weekDays(trainWeek), td = dayKey(new Date()), fmt = function(d){ return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
@@ -4259,18 +4264,21 @@
       h('button', {type:'button', class:'ghost', 'aria-label':'Vorige Woche', text:'‹', onclick: function(){ trainWeek--; render(); }}),
       h('button', {type:'button', class:'ghost', 'aria-label':'Nächste Woche', text:'›', onclick: function(){ trainWeek++; render(); }}),
       h('b', {text: 'KW ' + kw(days[0]) + ' · ' + fmt(days[0]) + '–' + fmt(days[6])})]);
-    var planned = l.groups.some(function(g){ return (g.wd || []).length; });
+    var planned = l.groups.some(function(g){ return (g.wd || []).length || (g.once || []).length; });
     var secs = days.map(function(d){
       var k = dayKey(d), iso = isoDay(d), wd = d.getDay() || 7, now = k === td, past = k < td;
-      var gs = l.groups.filter(function(g){ return (g.wd || []).indexOf(wd) >= 0; }), body = [], log = [];
+      var weekly = function(g){ return (g.wd || []).indexOf(wd) >= 0; }, once = function(g){ return (g.once || []).indexOf(iso) >= 0; };
+      var gs = l.groups.filter(function(g){ return weekly(g) || once(g); }), body = [], log = [];
       // what was saved with "✓ Fertig" on this day
       l.items.forEach(function(i){ (i.th || []).forEach(function(x){ if (x.t === iso) log.push({i: i, x: x}); }); });
       log.forEach(function(e){ body.push(h('div', {class:'planrow tdone'}, [h('span', {class:'tok', 'aria-hidden':'true', text:'✓'}), h('span', {class:'rcbtn', text: e.i.n}), h('small', {class:'tline', text: trainLine(e.x)})])); });
       gs.forEach(function(g){
         var its = l.items.filter(function(i){ return i.g === g.id; });
-        body.push(h('div', {class:'tghead'}, [h('b', {text: g.t}),
+        var w = weekly(g);
+        body.push(h('div', {class:'tghead'}, [h('b', {text: g.t}), h('small', {class:'twhen', text: w ? 'jede Woche' : 'einmalig'}),
           now && its.some(function(i){ return i.d || i.sd; }) ? h('button', {type:'button', class:'gdone', text:'✓ Fertig', 'aria-label':'Training ' + g.t + ' fertig', onclick: function(){ finishTraining(l, its); }}) : null,
-          h('button', {type:'button', class:'attdel', 'aria-label': g.t + ' nicht mehr am ' + WD[wd], title:'Nicht mehr an diesem Wochentag', text:'×', onclick: function(){ setWd(l, g, wd, false); }})]));
+          h('button', {type:'button', class:'attdel', 'aria-label': g.t + (w ? ' nicht mehr jeden ' + WD[wd] : ' an diesem Tag entfernen'), title: w ? 'Nicht mehr an diesem Wochentag' : 'Nur an diesem Tag entfernen', text:'×',
+            onclick: function(){ if (once(g)) setOnce(l, g, iso, false); else setWd(l, g, wd, false); }})]));
         if (now) its.forEach(function(i){ body.push(row(l, i)); });
         else if (!(past && log.length)) its.forEach(function(i){ var r = trainRow(i, i); if (past) r.classList.add('missed'); body.push(r); });
         if (!its.length) body.push(h('p', {class:'hint tempty', text:'Noch keine Übungen – im Reiter „Übungen“ anlegen.'}));
@@ -4278,12 +4286,15 @@
       if (!gs.length && !log.length) body.push(h('div', {class:'dayinfo', text:'Ruhetag'}));
       var free = l.groups.filter(function(g){ return gs.indexOf(g) < 0; });
       if (free.length) body.push(h('div', {class:'planrow'}, [h('select', {class:'catsel', 'aria-label':'Trainingstag für jeden ' + d.toLocaleDateString('de-AT', {weekday:'long'}), onchange: function(e){
-        var g = l.groups.filter(function(x){ return x.id === e.target.value; })[0]; if (g) setWd(l, g, wd, true); }},
-        [h('option', {value:'', text:'+ Trainingstag (jede Woche) …'})].concat(free.map(function(g){ return h('option', {value: g.id, text: g.t}); })))]));
+        var v = e.target.value, g = l.groups.filter(function(x){ return x.id === v.slice(2); })[0]; if (!g) return;
+        if (v.charAt(0) === 'w') setWd(l, g, wd, true); else setOnce(l, g, iso, true); }},
+        [h('option', {value:'', text:'+ Trainingstag …'}),
+          h('optgroup', {label:'Nur am ' + fmt(d)}, free.map(function(g){ return h('option', {value: 'o:' + g.id, text: g.t + ' – einmalig'}); })),
+          h('optgroup', {label:'Jeden ' + d.toLocaleDateString('de-AT', {weekday:'long'})}, free.map(function(g){ return h('option', {value: 'w:' + g.id, text: g.t + ' – jede Woche'}); }))])]));
       return h('section', {class: now ? 'today' : null}, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'long'})}), h('span', {text: fmt(d)})]),
         h('div', {class:'list'}, body)]);
     });
-    return [nav, planned ? null : h('p', {class:'hint', text:'Wähle bei einem Wochentag „+ Trainingstag“ – er gilt dann jede Woche. Die Trainingstage sind die Gruppen aus dem Reiter „Übungen“.'}),
+    return [nav, planned ? null : h('p', {class:'hint', text:'Wähle bei einem Tag „+ Trainingstag“ – einmalig oder jede Woche. Die Trainingstage sind die Gruppen aus dem Reiter „Übungen“.'}),
       h('div', {class:'groups weekgrid'}, secs)];
   }
   function trainHistView(l){
