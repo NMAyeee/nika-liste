@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 169;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 170;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -409,7 +409,7 @@
     return a.kind === 'link' ? {id: a.id, kind: 'link', name: a.name, url: a.url}
       : {id: a.id, kind: 'file', name: a.name, type: a.type || '', size: a.size || 0, n: a.n || 0};
   }
-  function groupsDoc(l){ return l.groups.map(function(g){ return {id: g.id, t: g.t, att: (g.att || []).map(attDoc)}; }); }
+  function groupsDoc(l){ return l.groups.map(function(g){ var x = {id: g.id, t: g.t, att: (g.att || []).map(attDoc)}; if (g.wd && g.wd.length) x.wd = g.wd; return x; }); }
 
   // Attachments: g.att = [{id, kind: 'link', name, url} | {id, kind: 'file', name, type, size, n}]. File bytes live in
   // IndexedDB on the phone; in shared lists also as base64 chunk docs lists/<id>-<k>, k < n (n = 0: not uploaded).
@@ -3128,7 +3128,7 @@
   function render(){
     guardHistory();
     applyLook();
-    var root = $('root'), l = cur(), k = kind(l), f = (filter === 'wish' && !k.wish) || (filter === 'today' && !k.due) ? 'all' : filter, td = today();
+    var root = $('root'), l = cur(), k = kind(l), f = (filter === 'wish' && !k.wish) || (filter === 'today' && !k.due) ? 'all' : filter, td = today(), tv = !mode && k.train && trainTab(l) !== 'ex';
     // "Später kaufen" entries are kept out of the list, the count and the budget (shown in their own section).
     var items = !mode && k.shop ? l.items.filter(function(i){ return !i.later; }) : l.items, open1 = items.filter(function(i){ return !i.bid; }), done = open1.filter(function(i){ return i.d; }).length;
     var byCat = k.shop && rem(l) && lsGet(KEY + ':bycat:' + l.id) === '1';
@@ -3176,8 +3176,10 @@
             var d = e.dataTransfer.getData('text/plain').slice(5).split('#');
             if (e.dataTransfer.getData('text/plain').slice(0, 5) === 'home:' && (l.catalog || {})[d[0]]) homeDrop.fn(d[0], d[1] === 'p'); } : null});
       })) : null,
-      // Zuhause shows neither the progress nor the receipts.
-      !mode && homeOn(l) ? null : cnt, !mode && homeOn(l) ? null : bar, (!mode && !homeOn(l)) || mode === 'items' ? h('div', {class:'meta'}, [chips, budget]) : null,
+      !mode && k.train ? h('div', {class:'tabs scope', role:'tablist', 'aria-label':'Ansicht'}, [['', 'Woche'], ['ex', 'Übungen'], ['hist', 'Verlauf']].map(function(x){
+        return h('button', {type:'button', class:'tab', role:'tab', 'aria-selected': String(trainTab(l) === x[0]), text: x[1], onclick: function(){ lsSet(KEY + ':tt:' + l.id, x[0]); render(); }}); })) : null,
+      // Zuhause and the training week / history show neither the progress nor the receipts.
+      (!mode && homeOn(l)) || tv ? null : cnt, (!mode && homeOn(l)) || tv ? null : bar, (!mode && !homeOn(l) && !tv) || mode === 'items' ? h('div', {class:'meta'}, [chips, budget]) : null,
       l.shared ? h('div', {class:'sync'}, [
         h('span', {class: navigator.onLine ? null : 'offline', text: syncText(l) +
           (others(l).length ? ' · mit ' + others(l).join(', ') : ' · noch niemand sonst')}),
@@ -3208,7 +3210,8 @@
     if (mode === 'look') root.appendChild(lookSettings());
 
     if (mode || !homeOn(l) || recOn(l) || planOn(l)) homeFreeze = null;
-    if (!mode && homeOn(l)) (recOn(l) ? recipeView(l) : planOn(l) ? planView(l) : homeList(l)).forEach(function(x){ if (x) root.appendChild(x); });
+    if (tv) (trainTab(l) === 'hist' ? trainHistView(l) : trainWeekView(l)).forEach(function(x){ if (x) root.appendChild(x); });
+    else if (!mode && homeOn(l)) (recOn(l) ? recipeView(l) : planOn(l) ? planView(l) : homeList(l)).forEach(function(x){ if (x) root.appendChild(x); });
     // Groups sit in their own container: 2–3 columns on wide screens (CSS), one column on the phone.
     else if (mode !== 'list' && mode !== 'backup' && mode !== 'look' && mode !== 'konto'){
       if (!mode) root.appendChild(quickAdd(l));
@@ -3357,7 +3360,7 @@
     }}, [h('span', {class:'caret', 'aria-hidden':'true', text: closed ? '▸' : '▾'}), h('span', {text: g.t})]);
     return h('h2', MOUSE.matches ? {draggable:'true', title:'Ziehen: Gruppe verschieben', ondragstart: dragStart('group:' + g.id)} : null, [toggle, h('span', {class:'gright'}, [
       h('span', {class: kind(l).progress && all.length && all.every(function(i){ return i.d; }) ? 'gfull' : null,
-        text: (closed && n ? n + (n === 1 ? ' Anhang · ' : ' Anhänge · ') : '') + groupCount(l, all)}),
+        text: (kind(l).train && (g.wd || []).length ? g.wd.map(function(x){ return WD[x]; }).join(' ') + ' · ' : '') + (closed && n ? n + (n === 1 ? ' Anhang · ' : ' Anhänge · ') : '') + groupCount(l, all)}),
       kind(l).train && all.some(function(i){ return i.d || i.sd; }) ? h('button', {type:'button', class:'gdone', text:'✓ Fertig', 'aria-label':'Training ' + g.t + ' fertig', onclick: function(){ finishTraining(l, all); }}) : null,
       h('button', {type:'button', class:'gadd', 'aria-label':'Anhang zu ' + g.t + ' hinzufügen', text:'+', onclick: function(){ attFor = g.id; status = ''; render(); }})])]);
   }
@@ -4237,6 +4240,63 @@
     if (!th.length) return null;
     return h('div', {class:'thist'}, [h('h4', {text:'Verlauf'})].concat(th.map(function(x){
       return h('div', null, [h('b', {text: shortDay(x.t) + x.t.slice(2, 4)}), h('span', {text: trainLine(x) || 'erledigt'})]); })));
+  }
+  // Tabs of a training plan: '' = Woche (weekday cards like the Wochenplan), 'ex' = Übungen (the list), 'hist' = Verlauf.
+  // A training day (group) repeats on its weekdays g.wd (1 = Mo … 7 = So).
+  var trainWeek = 0;
+  function trainTab(l){ return kind(l).train ? lsGet(KEY + ':tt:' + l.id) || '' : 'ex'; }
+  function isoDay(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  var WD = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  function setWd(l, g, wd, on){
+    g.wd = (g.wd || []).filter(function(x){ return x !== wd; });
+    if (on) g.wd = g.wd.concat([wd]).sort();
+    push(l, {groups: groupsDoc(l)}); changed();
+  }
+  function trainRow(i, x){ return h('div', {class:'planrow'}, [h('span', {class:'rcbtn', text: i.n}), h('small', {class:'tline', text: trainLine(x) || ''})]); }
+  function trainWeekView(l){
+    var days = weekDays(trainWeek), td = dayKey(new Date()), fmt = function(d){ return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
+    var nav = h('div', {class:'weeknav'}, [h('button', {type:'button', class:'ghost', text:'Heute', disabled: !trainWeek, onclick: function(){ trainWeek = 0; render(); }}),
+      h('button', {type:'button', class:'ghost', 'aria-label':'Vorige Woche', text:'‹', onclick: function(){ trainWeek--; render(); }}),
+      h('button', {type:'button', class:'ghost', 'aria-label':'Nächste Woche', text:'›', onclick: function(){ trainWeek++; render(); }}),
+      h('b', {text: 'KW ' + kw(days[0]) + ' · ' + fmt(days[0]) + '–' + fmt(days[6])})]);
+    var planned = l.groups.some(function(g){ return (g.wd || []).length; });
+    var secs = days.map(function(d){
+      var k = dayKey(d), iso = isoDay(d), wd = d.getDay() || 7, now = k === td, past = k < td;
+      var gs = l.groups.filter(function(g){ return (g.wd || []).indexOf(wd) >= 0; }), body = [], log = [];
+      // what was saved with "✓ Fertig" on this day
+      l.items.forEach(function(i){ (i.th || []).forEach(function(x){ if (x.t === iso) log.push({i: i, x: x}); }); });
+      log.forEach(function(e){ body.push(h('div', {class:'planrow tdone'}, [h('span', {class:'tok', 'aria-hidden':'true', text:'✓'}), h('span', {class:'rcbtn', text: e.i.n}), h('small', {class:'tline', text: trainLine(e.x)})])); });
+      gs.forEach(function(g){
+        var its = l.items.filter(function(i){ return i.g === g.id; });
+        body.push(h('div', {class:'tghead'}, [h('b', {text: g.t}),
+          now && its.some(function(i){ return i.d || i.sd; }) ? h('button', {type:'button', class:'gdone', text:'✓ Fertig', 'aria-label':'Training ' + g.t + ' fertig', onclick: function(){ finishTraining(l, its); }}) : null,
+          h('button', {type:'button', class:'attdel', 'aria-label': g.t + ' nicht mehr am ' + WD[wd], title:'Nicht mehr an diesem Wochentag', text:'×', onclick: function(){ setWd(l, g, wd, false); }})]));
+        if (now) its.forEach(function(i){ body.push(row(l, i)); });
+        else if (!(past && log.length)) its.forEach(function(i){ var r = trainRow(i, i); if (past) r.classList.add('missed'); body.push(r); });
+        if (!its.length) body.push(h('p', {class:'hint tempty', text:'Noch keine Übungen – im Reiter „Übungen“ anlegen.'}));
+      });
+      if (!gs.length && !log.length) body.push(h('div', {class:'dayinfo', text:'Ruhetag'}));
+      var free = l.groups.filter(function(g){ return gs.indexOf(g) < 0; });
+      if (free.length) body.push(h('div', {class:'planrow'}, [h('select', {class:'catsel', 'aria-label':'Trainingstag für jeden ' + d.toLocaleDateString('de-AT', {weekday:'long'}), onchange: function(e){
+        var g = l.groups.filter(function(x){ return x.id === e.target.value; })[0]; if (g) setWd(l, g, wd, true); }},
+        [h('option', {value:'', text:'+ Trainingstag (jede Woche) …'})].concat(free.map(function(g){ return h('option', {value: g.id, text: g.t}); })))]));
+      return h('section', {class: now ? 'today' : null}, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'long'})}), h('span', {text: fmt(d)})]),
+        h('div', {class:'list'}, body)]);
+    });
+    return [nav, planned ? null : h('p', {class:'hint', text:'Wähle bei einem Wochentag „+ Trainingstag“ – er gilt dann jede Woche. Die Trainingstage sind die Gruppen aus dem Reiter „Übungen“.'}),
+      h('div', {class:'groups weekgrid'}, secs)];
+  }
+  function trainHistView(l){
+    var by = {};
+    l.items.forEach(function(i){ (i.th || []).forEach(function(x){ (by[x.t] = by[x.t] || []).push({i: i, x: x}); }); });
+    var ds = Object.keys(by).sort().reverse();
+    if (!ds.length) return [h('p', {class:'hint', text:'Noch kein Training gespeichert. Im Reiter „Woche“ nach dem Training „✓ Fertig“ tippen.'})];
+    return [h('div', {class:'groups'}, ds.map(function(t){
+      var d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)), es = by[t];
+      var gn = l.groups.filter(function(g){ return es.some(function(e){ return e.i.g === g.id; }); }).map(function(g){ return g.t; }).join(', ');
+      return h('section', null, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'short', day:'numeric', month:'numeric', year:'numeric'})}), h('span', {text: gn})]),
+        h('div', {class:'list'}, es.map(function(e){ return trainRow(e.i, e.x); }))]);
+    }))];
   }
   function editSheet(l){
     var i = l.items.filter(function(x){ return x.id === editId; })[0];

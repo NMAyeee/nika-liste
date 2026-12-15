@@ -426,6 +426,13 @@ form.add .qchip.in{border-color:var(--accent);background:var(--accent-soft);colo
 .thist h4{margin:0 0 2px}
 .thist div{display:flex;gap:10px}
 .thist b{flex:none;min-width:70px}
+.tghead{display:flex;align-items:center;gap:8px;padding:8px 10px 4px;border-top:1px solid var(--line);font-size:13px}
+.tghead b{flex:1;min-width:0}
+.planrow .tline{flex:none;color:var(--muted);font-size:12px;font-weight:700}
+.planrow.tdone .tok{flex:none;color:var(--ok);font-weight:800}
+.planrow.missed{opacity:.5}
+.hint.tempty{margin:4px 10px 8px}
+.weekgrid .swipe .item{padding:10px}
 /* UI labels stay on one line: rows wrap whole buttons, a too narrow button or chip cuts with … */
 .ghost:not(.rcbtn),.chip,.tab,.editbtn,.clearbtn,.billbtn,.billtop,.danger,.catai,.chg,.qbtn,form.add button:not(.rcbtn){white-space:nowrap;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .gdone,.setbtn,.gright>span,.restbar span{white-space:nowrap}
