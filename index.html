@@ -479,6 +479,14 @@ button.taddset{align-self:flex-start;padding:6px 12px;border-radius:999px;font:8
 .tset.tsc.done .tsmark{color:var(--ok)}
 .tset.tsopen{padding:6px 8px;border:2px solid var(--accent);border-radius:10px;background:var(--accent-soft)}
 .tmetrics{padding:6px 12px 0}
+.tset .tswarm{flex:none;width:30px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
+.tset .tswarm[aria-pressed="true"]{background:var(--warn);border-color:var(--warn);color:#fff}
+.tprog{margin:0;padding:6px 10px;border-radius:8px;background:var(--ok-soft);color:var(--ok);font:700 12px "Nunito Sans",system-ui,sans-serif}
+.tnote{display:grid;gap:4px;margin-top:12px}
+.tnote small{color:var(--muted);font-weight:700}
+.tnote textarea{width:100%;font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical}
+.tsnote{margin:0;padding:8px 12px;font-size:13px;color:var(--muted);font-style:italic}
+.tpr{color:var(--warn);font-weight:800;font-size:12px}
 .clab{fill:var(--ink);font:700 10px "Nunito Sans",system-ui,sans-serif}
 button.finish{display:block;width:100%;margin:14px 0 8px;padding:14px;border:0;border-radius:12px;background:var(--ok);color:#fff;font:800 16px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 button.finish:disabled{background:var(--line);color:var(--muted);cursor:default}

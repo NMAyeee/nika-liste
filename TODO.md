@@ -66,7 +66,8 @@
   - [x] am Handy testen
 - [ ] Test-Trainingsplan mit einem Monat Verlauf laden
 ## Trainingsplan Ideen (Brainstorming 2026-12-15)
-- [ ] Paket A: Steigerung vorschlagen, Rekorde, Bildschirm an, Aufwärmsätze, Dauer + Notiz pro Training
+- [x] Paket A: Steigerung vorschlagen, Rekorde, Bildschirm an, Aufwärmsätze, Dauer + Notiz pro Training (v185)
+  - [ ] am Handy testen
 - [ ] Paket B: Supersätze, Woche übernehmen/aussetzen, fertige Pläne, Erinnerung an Trainingstagen
 - [ ] Paket C: Gewicht pro Körperregion/Woche, Kalender + Serie, Körpergewicht und Maße, Export CSV
 

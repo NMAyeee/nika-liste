@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 184;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 185;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -187,7 +187,7 @@
   function shareLink(sid){ return location.origin + location.pathname + '#join-' + sid; }
   function hide(sid){ data.hidden = (data.hidden || []).concat([sid]); }
   function itemDoc(i){ return {g: i.g, n: i.n, note: i.note || '', p: typeof i.p === 'number' ? i.p : null, d: !!i.d, o: i.o || 0, a: i.a || '', q: qty(i), due: i.due || '', dueT: i.dueT || '', zs: i.zs || '', sel: i.sel || '', rep: i.rep || '', nx: i.nx || '', m: typeof i.m === 'number' ? i.m : null, u: i.u || '', sh: i.sh || '', wish: !!i.wish, later: !!i.later, gen: !!i.gen, pri: i.pri || 0, rot: (i.rot || []).slice(0, 8), vr: i.vr || '', bid: i.bid || '', ph: i.ph ? attDoc(i.ph) : null, sub: (i.sub || []).map(function(x){ return {t: x.t, d: !!x.d}; }),
-    rg: i.rg || '', vid: i.vid || '', hd: i.hd || '', ad: i.ad || '', cur: (i.cur || []).map(function(x){ return {kg: typeof x.kg === 'number' ? x.kg : null, wh: x.wh || '', d: !!x.d}; }), ss: i.ss || 0, wh: i.wh || '', kg: typeof i.kg === 'number' ? i.kg : null, ps: i.ps || 0, du: typeof i.du === 'number' ? i.du : null, sd: i.sd || 0, th: (i.th || []).slice(-30)}; }
+    rg: i.rg || '', vid: i.vid || '', hd: i.hd || '', ad: i.ad || '', cur: (i.cur || []).map(function(x){ return {kg: typeof x.kg === 'number' ? x.kg : null, wh: x.wh || '', w: !!x.w, d: !!x.d}; }), ss: i.ss || 0, wh: i.wh || '', kg: typeof i.kg === 'number' ? i.kg : null, ps: i.ps || 0, du: typeof i.du === 'number' ? i.du : null, sd: i.sd || 0, th: (i.th || []).slice(-30)}; }
   function dueText(s, tm){
     var d = new Date(s + 'T00:00:00'), t = new Date(); t.setHours(0, 0, 0, 0);
     var n = Math.round((d - t) / 86400000);
@@ -789,6 +789,8 @@
     l.catalog = d.catalog || {};
     l.recipes = d.recipes || {};
     l.plan = d.plan || {};
+    l.sess = d.sess || {};
+    l.body = d.body || {};
     delete l.joining;
     ensureMember(l);
     if (!snap.metadata.hasPendingWrites && !snap.metadata.fromCache) lastSync[sid] = Date.now();
@@ -832,7 +834,7 @@
     }).then(function(){
       var sid = randomId(24), items = {};
       l.items.forEach(function(i, ix){ if (typeof i.o !== 'number') i.o = ix; items[i.id] = itemDoc(i); });
-      return fb.fs.setDoc(fb.fs.doc(fb.db, 'lists', sid), {t: l.t, groups: groupsDoc(l), items: items, log: l.log || {}, bills: l.bills || {}, look: l.look || {}, cats: l.cats || [], aisles: l.aisles || {}, settled: l.settled || 0, k: l.k || 'other', remember: !!l.remember, catalog: l.catalog || {}, recipes: l.recipes || {}, plan: l.plan || {}, members: (function(){ var m = {}; m[fb.uid] = memberEntry(); return m; })(), owner: fb.uid, created: fb.fs.serverTimestamp()})
+      return fb.fs.setDoc(fb.fs.doc(fb.db, 'lists', sid), {t: l.t, groups: groupsDoc(l), items: items, log: l.log || {}, bills: l.bills || {}, look: l.look || {}, cats: l.cats || [], aisles: l.aisles || {}, settled: l.settled || 0, k: l.k || 'other', remember: !!l.remember, catalog: l.catalog || {}, recipes: l.recipes || {}, plan: l.plan || {}, sess: l.sess || {}, body: l.body || {}, members: (function(){ var m = {}; m[fb.uid] = memberEntry(); return m; })(), owner: fb.uid, created: fb.fs.serverTimestamp()})
         .then(function(){
           l.shared = sid; l.owner = fb.uid;
           if (priv) l.priv = true;
@@ -3210,6 +3212,7 @@
     if (mode === 'look') root.appendChild(lookSettings());
 
     if (mode || !homeOn(l) || recOn(l) || planOn(l)) homeFreeze = null;
+    keepAwake(!!tv && trainTab(l) === 'today' && todayItems(l).length > 0);
     if (tv) (trainTab(l) === 'hist' ? trainHistView(l) : trainTab(l) === 'week' ? trainWeekView(l) : trainTab(l) === 'ex' ? trainExView(l) : trainTodayView(l)).forEach(function(x){ if (x) root.appendChild(x); });
     else if (!mode && homeOn(l)) (recOn(l) ? recipeView(l) : planOn(l) ? planView(l) : homeList(l)).forEach(function(x){ if (x) root.appendChild(x); });
     // Groups sit in their own container: 2–3 columns on wide screens (CSS), one column on the phone.
@@ -4175,9 +4178,9 @@
   function secText(s){ return s < 60 ? s + ' s' : Math.floor(s / 60) + (s % 60 ? ':' + (s % 60 < 10 ? '0' : '') + s % 60 : '') + ' min'; }
   function shortDay(t){ return t.slice(8, 10) + '.' + t.slice(5, 7) + '.'; }
   function setsText(s, wh){ return s && wh ? s + ' × ' + wh : s ? s + (s === 1 ? ' Satz' : ' Sätze') : wh ? wh + ' Wdh.' : ''; }
-  function setText(x){ return typeof x.kg === 'number' ? numText(x.kg) + ' kg' + (x.wh ? ' × ' + x.wh : '') : x.wh ? x.wh + ' Wdh.' : ''; }
+  function setText(x){ return (x.w ? 'Aufw. ' : '') + (typeof x.kg === 'number' ? numText(x.kg) + ' kg' + (x.wh ? ' × ' + x.wh : '') : x.wh ? x.wh + ' Wdh.' : ''); }
   // the heaviest set (with the most reps among equals) stands for the day in the chart and the short line
-  function topSet(x){ var ss = x.sets || []; if (!ss.length) return {kg: x.kg, wh: x.wh}; var r = function(w){ return parseFloat(w) || 0; };
+  function topSet(x){ var ss = (x.sets || []).filter(function(z){ return !z.w; }); if (!ss.length) return {kg: x.kg, wh: x.wh}; var r = function(w){ return parseFloat(w) || 0; };
     return ss.slice().sort(function(a, b){ return (b.kg || 0) - (a.kg || 0) || r(b.wh) - r(a.wh); })[0]; }
   function trainLine(x){ if (x.sets && x.sets.length) return x.sets.map(setText).filter(Boolean).join(' · ');
     return [setsText(x.s || x.ss, x.wh), typeof x.kg === 'number' ? numText(x.kg) + ' kg' : '', typeof x.du === 'number' ? numText(x.du) + ' min' : ''].filter(Boolean).join(' · '); }
@@ -4235,18 +4238,34 @@
     rest.iv = setInterval(tick, 250); tick();
   }
   function stopRest(){ if (rest) clearInterval(rest.iv); rest = null; if (restBar) restBar.remove(); restBar = null; }
+  // Session start per device (first ticked set of the day); the note is a draft per device until the end.
+  function sessStart(l){ var k = KEY + ':ts:' + l.id, v = lsGet(k) || ''; if (v.slice(0, 10) !== today()) lsSet(k, today() + '|' + Date.now()); }
+  function sessSince(l){ var v = lsGet(KEY + ':ts:' + l.id) || ''; return v.slice(0, 10) === today() ? +v.slice(11) : 0; }
+  var PR = {top: 'schwerster Satz', vol: 'Gesamtgewicht', orm: '1RM'};
   function finishTraining(l, all){
-    var t = today(), n = 0;
+    var t = today(), n = 0, recs = [];
     all.forEach(function(i){
-      var sets = (i.cur || []).filter(function(z){ return z.d; }).map(function(z){ return {kg: typeof z.kg === 'number' ? z.kg : null, wh: z.wh || ''}; });
+      var sets = (i.cur || []).filter(function(z){ return z.d; }).map(function(z){ return {kg: typeof z.kg === 'number' ? z.kg : null, wh: z.wh || '', w: !!z.w}; });
       if (!sets.length && !i.d) return;
-      if (!sets.length && !isCardio(i)) sets = curSets(i).map(function(z){ return {kg: z.kg, wh: z.wh}; });
+      if (!sets.length && !isCardio(i)) sets = curSets(i).map(function(z){ return {kg: z.kg, wh: z.wh, w: !!z.w}; });
+      var old = (i.th || []).filter(function(x){ return x.t !== t; }), entry = {sets: sets, s: sets.length}, pr = [];
+      if (old.length) Object.keys(PR).forEach(function(m){
+        var v = METRICS[m].f(entry), best = Math.max.apply(null, old.map(function(x){ var b = METRICS[m].f(x); return typeof b === 'number' ? b : -1; }));
+        if (typeof v === 'number' && best >= 0 && v > best) pr.push(m);
+      });
+      if (pr.length) recs.push(i.n + ' (' + pr.map(function(m){ return PR[m]; }).join(', ') + ')');
       var top = topSet({sets: sets, kg: i.kg, wh: i.wh});
       if (sets.length){ i.ss = sets.length; i.kg = top.kg; i.wh = top.wh; }
-      i.th = (i.th || []).concat([{t: t, s: sets.length, wh: top.wh || '', kg: typeof top.kg === 'number' ? top.kg : null, du: typeof i.du === 'number' ? i.du : null, sets: sets}]).slice(-30);
+      i.th = (i.th || []).concat([{t: t, s: sets.filter(function(z){ return !z.w; }).length, wh: top.wh || '', kg: typeof top.kg === 'number' ? top.kg : null, du: typeof i.du === 'number' ? i.du : null, sets: sets, pr: pr}]).slice(-30);
       i.d = false; i.sd = 0; i.cur = []; pushItem(l, i); n++;
     });
-    stopRest(); changed(); toast(n ? 'Training gespeichert · ' + n + (n === 1 ? ' Übung' : ' Übungen') : 'Noch keine Übung erledigt');
+    if (!n){ toast('Noch keine Übung erledigt'); return; }
+    var since = sessSince(l), prev = (l.sess || {})[t] || {}, note = (lsGet(KEY + ':tnote:' + l.id) || '').trim().slice(0, 300);
+    var ses = {min: (prev.min || 0) + (since ? Math.max(1, Math.round((Date.now() - since) / 60000)) : 0), note: [prev.note, note].filter(Boolean).join(' · '), pr: (prev.pr || []).concat(recs)};
+    l.sess = l.sess || {}; l.sess[t] = ses; var sp = {}; sp['sess.' + t] = ses; push(l, sp);
+    lsSet(KEY + ':tnote:' + l.id, ''); lsSet(KEY + ':ts:' + l.id, '');
+    stopRest(); changed();
+    toast(recs.length ? 'Neuer Rekord: ' + recs.join(' · ') : 'Training gespeichert · ' + n + (n === 1 ? ' Übung' : ' Übungen') + (ses.min ? ' · ' + ses.min + ' min' : ''));
   }
   function trainHistory(i){
     var th = (i.th || []).slice().reverse();
@@ -4372,20 +4391,41 @@
     var done = its.filter(function(i){ return i.d || i.sd; }).length;
     return [h('div', {class:'groups'}, [h('section', {class:'tday'}, [h('h2', null, [h('span', {text: 'Heute · ' + d.toLocaleDateString('de-AT', {weekday:'long'})}),
         h('span', {text: gs.map(function(g){ return g.t; }).join(', ') || (its.length ? 'Extra' : 'Ruhetag')})]), h('div', {class:'list'}, body)])]),
+      its.length ? trainNote(l) : null,
       its.length ? h('button', {type:'button', class:'finish', disabled: !done, text: 'Training beenden' + (done ? ' · ' + done + ' von ' + its.length : ''),
         onclick: function(){ finishTraining(l, its); }}) : null];
   }
-  // Sets of today i.cur = [{kg, wh, d}]; until the first change they start as a copy of last time's sets.
+  function trainNote(l){
+    var since = sessSince(l), t = since ? new Date(since) : null;
+    return h('div', {class:'tnote'}, [t ? h('small', {text:'Training läuft seit ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0')}) : null,
+      h('textarea', {rows:'2', maxlength:'300', 'aria-label':'Notiz zum Training', placeholder:'Notiz zum Training (optional), z. B. Schulter zwickt', oninput: function(e){ lsSet(KEY + ':tnote:' + l.id, e.target.value); }}, [document.createTextNode(lsGet(KEY + ':tnote:' + l.id) || '')])]);
+  }
+  // Screen stays on while today's training is open (Wake Lock; silently skipped where the browser has none).
+  var wake = null, wakeWant = false;
+  function keepAwake(on){
+    wakeWant = on;
+    if (on && !wake && navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(function(w){ wake = w; w.addEventListener('release', function(){ wake = null; }); }).catch(function(){});
+    if (!on && wake){ wake.release().catch(function(){}); wake = null; }
+  }
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && wakeWant) keepAwake(true); });
+  // Sets of today i.cur = [{kg, wh, w, d}]; until the first change they start as a copy of last time's sets.
+  // Step up when every work set of last time reached the reps of its first work set: +2,5 kg from 20 kg, else +1 kg.
+  function progress(i){
+    var x = lastOf(i), ws = x && x.sets ? x.sets.filter(function(z){ return !z.w && typeof z.kg === 'number'; }) : [];
+    if (!ws.length) return 0;
+    var r0 = repsOf(ws[0].wh); if (!r0 || ws.some(function(z){ return (repsOf(z.wh) || 0) < r0; })) return 0;
+    return Math.max.apply(null, ws.map(function(z){ return z.kg; })) >= 20 ? 2.5 : 1;
+  }
   function curSets(i){
     if (i.cur && i.cur.length) return i.cur;
-    var x = lastOf(i), n = x ? x.s || 0 : i.ss || 0;
-    if (x && x.sets && x.sets.length) return x.sets.map(function(s){ return {kg: s.kg, wh: s.wh, d: false}; });
+    var x = lastOf(i), n = x ? x.s || 0 : i.ss || 0, st = progress(i);
+    if (x && x.sets && x.sets.length) return x.sets.map(function(s){ return {kg: typeof s.kg === 'number' && !s.w ? s.kg + st : s.kg, wh: s.wh, w: !!s.w, d: false}; });
     return Array.apply(null, Array(n || 3)).map(function(){ return {kg: typeof i.kg === 'number' ? i.kg : null, wh: i.wh || '', d: false}; });
   }
   var setOpen = {};
   function todayRow(l, i){
     var iso = today(), save = function(){ pushItem(l, i); changed(); }, cardio = isCardio(i);
-    var own = function(){ if (!i.cur || !i.cur.length) i.cur = curSets(i).map(function(s){ return {kg: s.kg, wh: s.wh, d: !!s.d}; }); return i.cur; };
+    var own = function(){ if (!i.cur || !i.cur.length) i.cur = curSets(i).map(function(s){ return {kg: s.kg, wh: s.wh, w: !!s.w, d: !!s.d}; }); return i.cur; };
     var sync = function(){ var c = own(); i.sd = c.filter(function(s){ return s.d; }).length; i.d = !!c.length && i.sd === c.length; };
     var cb = h('input', {type:'checkbox', class:'tcb', checked: !!i.d, 'aria-label': i.n + ' erledigt', onchange: function(){
       if (!cardio){ own().forEach(function(s){ s.d = cb.checked; }); sync(); } else i.d = cb.checked;
@@ -4395,6 +4435,7 @@
         onchange: function(e){ var v = parseFloat(String(e.target.value).replace(',', '.')); set(isNaN(v) ? null : v); save(); }});
     };
     var body;
+    var st = !cardio && !(i.cur && i.cur.length) ? progress(i) : 0;
     if (cardio) body = [h('label', {class:'tin'}, [h('span', {text:'Dauer'}), num('tdu', 'Dauer ' + i.n, i.du, function(v){ i.du = v; }), h('small', {text:'min'})])];
     else body = curSets(i).map(function(s, ix, all){
       var at = function(fn){ return function(v){ fn(own()[ix], v); }; };
@@ -4405,15 +4446,18 @@
       return h('div', {class:'tset tsopen' + (s.d ? ' done' : '')}, [h('b', {class:'tsn', text: String(ix + 1)}),
         num('tkg', 'Gewicht Satz ' + (ix + 1), s.kg, at(function(x, v){ x.kg = v; })), h('small', {text:'kg'}),
         h('input', {class:'twh', maxlength:'12', value: s.wh || null, 'aria-label':'Wiederholungen Satz ' + (ix + 1), onchange: function(e){ own()[ix].wh = e.target.value.trim(); save(); }}), h('small', {text:'Wdh.'}),
+        h('button', {type:'button', class:'tswarm', 'aria-pressed': String(!!s.w), title:'Aufwärmsatz (zählt nicht für Rekorde und Gesamtgewicht)', 'aria-label':'Satz ' + (ix + 1) + ' als Aufwärmsatz', text:'A', onclick: function(){ var x = own()[ix]; x.w = !x.w; save(); }}),
         h('button', {type:'button', class:'tsok', 'aria-pressed': String(!!s.d), 'aria-label':'Satz ' + (ix + 1) + (s.d ? ' nicht erledigt' : ' erledigt'), text:'✓', onclick: function(){
-          beepInit(); var x = own()[ix]; x.d = !x.d; sync();
+          beepInit(); sessStart(l); var x = own()[ix]; x.d = !x.d; sync();
           if (x.d){ var nx = own().findIndex(function(z){ return !z.d; }); setOpen[i.id] = nx < 0 ? ix : nx; }
           save();
           var left = todayItems(l).some(function(y){ return !y.d; });
           if (x.d && i.ps && left) startRest(i.ps); else if (!left) stopRest(); }}),
         h('button', {type:'button', class:'attdel', 'aria-label':'Satz ' + (ix + 1) + ' entfernen', text:'×', onclick: function(){ own().splice(ix, 1); delete setOpen[i.id]; sync(); save(); }})]);
-    }).concat([h('button', {type:'button', class:'ghost taddset', text:'+ Satz', onclick: function(){
-      var c = own(), p = c[c.length - 1] || {kg: typeof i.kg === 'number' ? i.kg : null, wh: i.wh || ''}; c.push({kg: p.kg, wh: p.wh, d: false}); setOpen[i.id] = c.length - 1; sync(); save(); }})]);
+    });
+    if (st) body.unshift(h('p', {class:'tprog', text:'↑ Steigerung: +' + numText(st) + ' kg eingetragen – letztes Mal alle Wiederholungen geschafft'}));
+    if (!cardio) body = body.concat([h('button', {type:'button', class:'ghost taddset', text:'+ Satz', onclick: function(){
+      var c = own(), p = c[c.length - 1] || {kg: typeof i.kg === 'number' ? i.kg : null, wh: i.wh || ''}; c.push({kg: p.kg, wh: p.wh, w: false, d: false}); setOpen[i.id] = c.length - 1; sync(); save(); }})]);
     var hide = h('button', {type:'button', class:'hidebtn', title:'Nur heute ausblenden', 'aria-label': i.n + ' heute ausblenden', text:'Ausblenden', onclick: function(){
       var was = {ad: i.ad || '', hd: i.hd || ''};
       if (i.ad === iso) i.ad = ''; else i.hd = iso;
@@ -4441,13 +4485,17 @@
         trainChart(th, metric)])]);
     return [h('div', {class:'groups'}, [chartBox].concat(ds.slice(0, 20).map(function(t){
       var d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10));
-      return h('section', null, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'short', day:'numeric', month:'numeric', year:'numeric'})}), h('span', {text: by[t].length + (by[t].length === 1 ? ' Übung' : ' Übungen')})]),
-        h('div', {class:'list'}, by[t].map(function(e){ return trainRow(e.i, {s: e.x.s, wh: e.x.wh, kg: e.x.kg, du: e.x.du}); }))]);
+      var ses = (l.sess || {})[t] || {};
+      return h('section', null, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'short', day:'numeric', month:'numeric', year:'numeric'})}), h('span', {text: by[t].length + (by[t].length === 1 ? ' Übung' : ' Übungen') + (ses.min ? ' · ' + ses.min + ' min' : '')})]),
+        h('div', {class:'list'}, (ses.note ? [h('p', {class:'tsnote', text: ses.note})] : []).concat(by[t].map(function(e){
+          var r = trainRow(e.i, {s: e.x.s, wh: e.x.wh, kg: e.x.kg, du: e.x.du, sets: e.x.sets});
+          if ((e.x.pr || []).length) r.querySelector('.tpt').appendChild(h('small', {class:'tpr', text: '★ Rekord: ' + e.x.pr.map(function(m){ return PR[m]; }).join(', ')}));
+          return r; })))]);
     })))];
   }
   // Values per training day; sets of old entries without `sets` are rebuilt from s × wh at kg. 1RM after Epley.
   function repsOf(wh){ var m = /(\d+(?:[.,]\d+)?)/.exec(wh || ''); return m ? parseFloat(m[1].replace(',', '.')) : null; }
-  function setsOf(x){ return x.sets && x.sets.length ? x.sets : Array.apply(null, Array(x.s || 1)).map(function(){ return {kg: x.kg, wh: x.wh}; }); }
+  function setsOf(x){ return x.sets && x.sets.length ? x.sets.filter(function(z){ return !z.w; }) : Array.apply(null, Array(x.s || 1)).map(function(){ return {kg: x.kg, wh: x.wh}; }); }
   function kgSets(x){ return setsOf(x).filter(function(z){ return typeof z.kg === 'number'; }); }
   var METRICS = {
     top: {t:'Schwerster Satz', u:'kg', f: function(x){ var t = topSet(x); return typeof t.kg === 'number' ? t.kg : null; }},
