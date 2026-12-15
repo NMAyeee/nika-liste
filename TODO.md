@@ -65,6 +65,11 @@
 - [x] Heute: ein Satz pro Übung offen, die anderen kompakt; Verlauf mit Kennzahlen (schwerster Satz, Ø Gewicht, Gesamtgewicht, 1RM, Wdh., Sätze) (v184)
   - [x] am Handy testen
 - [ ] Test-Trainingsplan mit einem Monat Verlauf laden
+## Trainingsplan Ideen (Brainstorming 2026-12-15)
+- [ ] Paket A: Steigerung vorschlagen, Rekorde, Bildschirm an, Aufwärmsätze, Dauer + Notiz pro Training
+- [ ] Paket B: Supersätze, Woche übernehmen/aussetzen, fertige Pläne, Erinnerung an Trainingstagen
+- [ ] Paket C: Gewicht pro Körperregion/Woche, Kalender + Serie, Körpergewicht und Maße, Export CSV
+
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
 
