@@ -68,7 +68,8 @@
 ## Trainingsplan Ideen (Brainstorming 2026-12-15)
 - [x] Paket A: Steigerung vorschlagen, Rekorde, Bildschirm an, Aufwärmsätze, Dauer + Notiz pro Training (v185)
   - [ ] am Handy testen
-- [ ] Paket B: Supersätze, Woche übernehmen/aussetzen, fertige Pläne, Erinnerung an Trainingstagen
+- [x] Paket B: Supersätze, Woche übernehmen/aussetzen, fertige Pläne, Erinnerung an Trainingstagen (v186)
+  - [ ] am Handy testen
 - [ ] Paket C: Gewicht pro Körperregion/Woche, Kalender + Serie, Körpergewicht und Maße, Export CSV
 
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy

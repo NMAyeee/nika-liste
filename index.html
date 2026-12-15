@@ -487,6 +487,13 @@ button.taddset{align-self:flex-start;padding:6px 12px;border-radius:999px;font:8
 .tnote textarea{width:100%;font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical}
 .tsnote{margin:0;padding:8px 12px;font-size:13px;color:var(--muted);font-style:italic}
 .tpr{color:var(--warn);font-weight:800;font-size:12px}
+.ttools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}
+.ttools .tplan{flex:1 1 220px;min-width:0}
+button.tskip{flex:none;padding:3px 8px;border-radius:999px;font:700 11px "Nunito Sans",system-ui,sans-serif}
+button.tlink{display:block;width:100%;padding:2px 10px;border:0;background:none;color:var(--muted);font:700 11px "Nunito Sans",system-ui,sans-serif;text-align:left;cursor:pointer}
+button.tlink.on{color:var(--accent)}
+.tlinked{box-shadow:inset 3px 0 0 var(--accent)}
+.tsup{font:700 12px "Nunito Sans",system-ui,sans-serif;color:var(--accent)}
 .clab{fill:var(--ink);font:700 10px "Nunito Sans",system-ui,sans-serif}
 button.finish{display:block;width:100%;margin:14px 0 8px;padding:14px;border:0;border-radius:12px;background:var(--ok);color:#fff;font:800 16px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 button.finish:disabled{background:var(--line);color:var(--muted);cursor:default}

@@ -1,6 +1,6 @@
 // Offline cache: app files cache-first (bump VERSION on every release); fonts, Firebase SDK and lib/ (PDF.js, QR-Code) cached on first use.
 // Firestore / auth traffic is not touched.
-var VERSION = 'v185';
+var VERSION = 'v186';
 var FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'nika-192.png', 'nika-512.png'];
 var DUE = 'nika-due';   // due to-dos mirrored by app.js + already notified ones
 var RUNTIME = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|www\.gstatic\.com\/firebasejs\/)/;
@@ -34,14 +34,15 @@ function readJson(c, k){ return c.match(k).then(function(r){ return r ? r.json()
 function checkDue(force){
   return caches.open(DUE).then(function(c){
     return Promise.all([readJson(c, 'due.json'), readJson(c, 'notified.json')]).then(function(r){
-      var t = day(new Date()), sent = r[1] || {}, due = (r[0] || []).filter(function(x){ return x.due <= t; });
+      var t = day(new Date()), sent = r[1] || {}, due = (r[0] || []).filter(function(x){ return x.k === 'train' ? x.due === t : x.due <= t; });
       var fresh = due.filter(function(x){ return force || sent[x.l + '|' + x.n + '|' + x.due] !== t; });
       if (!fresh.length){
-        return force ? self.registration.showNotification('Nika-Liste', {body: 'Keine fälligen To-dos.', tag: 'nika-due', icon: 'nika-192.png'}) : null;
+        return force ? self.registration.showNotification('Nika-Liste', {body: 'Nichts fällig.', tag: 'nika-due', icon: 'nika-192.png'}) : null;
       }
       fresh.forEach(function(x){ sent[x.l + '|' + x.n + '|' + x.due] = t; });
-      var names = due.map(function(x){ return x.n + (x.due < t ? ' (überfällig)' : x.t ? ' (' + x.t + ')' : ''); });
-      return self.registration.showNotification(due.length === 1 ? '1 To-do fällig' : due.length + ' To-dos fällig', {
+      var names = due.map(function(x){ return x.n + (x.k !== 'train' && x.due < t ? ' (überfällig)' : x.t ? ' (' + x.t + ')' : ''); });
+      var todo = due.filter(function(x){ return x.k !== 'train'; }).length;
+      return self.registration.showNotification(!todo ? 'Heute ist Trainingstag' : todo === 1 ? '1 To-do fällig' : todo + ' To-dos fällig', {
         body: names.slice(0, 5).join(', ') + (names.length > 5 ? ' …' : ''), tag: 'nika-due', renotify: true, icon: 'nika-192.png', badge: 'nika-192.png'
       }).then(function(){ return c.put('notified.json', new Response(JSON.stringify(sent))); });
     });
