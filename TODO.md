@@ -70,7 +70,8 @@
   - [ ] am Handy testen
 - [x] Paket B: Supersätze, Woche übernehmen/aussetzen, fertige Pläne, Erinnerung an Trainingstagen (v186)
   - [ ] am Handy testen
-- [ ] Paket C: Gewicht pro Körperregion/Woche, Kalender + Serie, Körpergewicht und Maße, Export CSV
+- [x] Paket C: Sätze pro Körperregion, Kalender + Serie, Körpergewicht und Maße, Export CSV (v187)
+  - [ ] am Handy testen
 
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy

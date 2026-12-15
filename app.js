@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 186;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 187;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -4559,7 +4559,8 @@
     var by = {};
     l.items.forEach(function(i){ (i.th || []).forEach(function(x){ (by[x.t] = by[x.t] || []).push({i: i, x: x}); }); });
     var ds = Object.keys(by).sort().reverse();
-    if (!ds.length) return [h('p', {class:'hint', text:'Noch kein Training gespeichert. Im Reiter „Heute“ nach dem Training „Training beenden“ tippen.'})];
+    var csvBtn = h('button', {type:'button', class:'ghost addtop', text:'Verlauf als CSV exportieren (Excel)', onclick: function(){ exportCsv(l); }});
+    if (!ds.length) return [h('p', {class:'hint', text:'Noch kein Training gespeichert. Im Reiter „Heute“ nach dem Training „Training beenden“ tippen.'}), h('div', {class:'groups'}, [calBox(l), bodyBox(l)])];
     var withTh = l.items.filter(function(i){ return (i.th || []).length; });
     var selId = lsGet(KEY + ':thx:' + l.id), sel = withTh.filter(function(i){ return i.id === selId; })[0] || withTh.slice().sort(function(a, b){ return b.th.length - a.th.length; })[0];
     var th = sel.th.slice().sort(function(a, b){ return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; });
@@ -4570,7 +4571,7 @@
         h('div', {class:'chips tmetrics', role:'group', 'aria-label':'Kennzahl'}, Object.keys(METRICS).map(function(m){
           return h('button', {type:'button', class:'chip', 'aria-pressed': String(m === metric), text: METRICS[m].t, onclick: function(){ lsSet(KEY + ':thm', m); render(); }}); })),
         trainChart(th, metric)])]);
-    return [h('div', {class:'groups'}, [chartBox].concat(ds.slice(0, 20).map(function(t){
+    return [csvBtn, h('div', {class:'groups'}, [calBox(l), chartBox, regionBox(l), bodyBox(l)].concat(ds.slice(0, 20).map(function(t){
       var d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10));
       var ses = (l.sess || {})[t] || {};
       return h('section', null, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'short', day:'numeric', month:'numeric', year:'numeric'})}), h('span', {text: by[t].length + (by[t].length === 1 ? ' Übung' : ' Übungen') + (ses.min ? ' · ' + ses.min + ' min' : '')})]),
@@ -4622,6 +4623,99 @@
     plot.addEventListener('pointerover', show); plot.addEventListener('click', show);
     box.appendChild(plot); box.appendChild(cap);
     return box;
+  }
+  // Verlauf extras: calendar with streak, sets per body region, body values, CSV export.
+  var trainMonth = 0;
+  function trainDates(l){
+    var ds = {};
+    l.items.forEach(function(i){ (i.th || []).forEach(function(x){ ds[x.t] = true; }); });
+    Object.keys(l.sess || {}).forEach(function(t){ ds[t] = true; });
+    return ds;
+  }
+  function calBox(l){
+    var ds = trainDates(l), now = new Date(), m0 = new Date(now.getFullYear(), now.getMonth() + trainMonth, 1);
+    var first = new Date(m0.getFullYear(), m0.getMonth(), 1 - (m0.getDay() + 6) % 7), cells = [], inMonth = 0, td = today();
+    for (var k = 0; k < 42; k++){
+      var d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + k), iso = isoDay(d), cur = d.getMonth() === m0.getMonth();
+      if (k >= 35 && !cur) break;
+      if (cur && ds[iso]) inMonth++;
+      cells.push(h('span', {class:'cday' + (cur ? '' : ' out') + (ds[iso] ? ' on' : '') + (iso === td ? ' now' : ''), title: ds[iso] ? 'Training am ' + shortDay(iso) : null, text: String(d.getDate())}));
+    }
+    // weeks in a row with at least one training, counted back from this week (an empty current week does not break it yet)
+    var mo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7), streak = 0, wk = 0, hasWeek = function(start){
+      for (var j = 0; j < 7; j++){ var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + j); if (ds[isoDay(d)]) return true; } return false; };
+    if (hasWeek(mo)) wk = Object.keys(ds).filter(function(t){ return t >= isoDay(mo); }).length;
+    for (var s = hasWeek(mo) ? 0 : 1; s < 104; s++){ var st = new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() - 7 * s); if (!hasWeek(st)) break; streak++; }
+    return h('section', {class:'tcal'}, [h('h2', null, [h('span', {text:'Kalender'}), h('span', {text: wk + ' diese Woche · Serie ' + streak + (streak === 1 ? ' Woche' : ' Wochen')})]),
+      h('div', {class:'list'}, [h('div', {class:'weeknav'}, [h('button', {type:'button', class:'ghost', 'aria-label':'Voriger Monat', text:'‹', onclick: function(){ trainMonth--; render(); }}),
+          h('button', {type:'button', class:'ghost', 'aria-label':'Nächster Monat', text:'›', disabled: trainMonth >= 0, onclick: function(){ trainMonth++; render(); }}),
+          h('b', {text: m0.toLocaleDateString('de-AT', {month:'long', year:'numeric'}) + ' · ' + inMonth + (inMonth === 1 ? ' Training' : ' Trainings')})]),
+        h('div', {class:'cgridm'}, ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(function(x){ return h('b', {class:'chead', text: x}); }).concat(cells))])]);
+  }
+  // Work sets per body region in a period – the usual measure for balance; the bar label adds the moved weight.
+  function regionBox(l){
+    var per = lsGet(KEY + ':trp') || '7', days = +per, from = isoDay(new Date(Date.now() - (days - 1) * 864e5)), by = {};
+    l.items.forEach(function(i){ (i.th || []).forEach(function(x){ if (x.t < from) return;
+      var r = regionOf(i) || 'Ohne Körperregion', b = by[r] = by[r] || {s: 0, kg: 0};
+      b.s += setsOf(x).length; b.kg += METRICS.vol.f(x) || 0; }); });
+    var rs = Object.keys(by).sort(function(a, b){ return by[b].s - by[a].s; }), max = Math.max.apply(null, rs.map(function(r){ return by[r].s; }).concat([1]));
+    return h('section', {class:'tregion'}, [h('h2', null, [h('span', {text:'Körperregionen'}), h('span', {text:'Arbeitssätze'})]),
+      h('div', {class:'list'}, [h('div', {class:'chips tmetrics', role:'group', 'aria-label':'Zeitraum'}, [['7', 'Letzte 7 Tage'], ['28', 'Letzte 4 Wochen']].map(function(x){
+          return h('button', {type:'button', class:'chip', 'aria-pressed': String(per === x[0]), text: x[1], onclick: function(){ lsSet(KEY + ':trp', x[0]); render(); }}); }))]
+        .concat(rs.length ? rs.map(function(r){
+          var bar = h('span', {class:'rbar'}); bar.style.width = Math.max(4, by[r].s / max * 100) + '%';
+          return h('div', {class:'rrow', title: r + ': ' + by[r].s + ' Sätze' + (by[r].kg ? ' · ' + numText(Math.round(by[r].kg)) + ' kg' : '')}, [h('span', {class:'rname', text: r}),
+            h('span', {class:'rtrack'}, [bar]), h('span', {class:'rval', text: by[r].s + (by[r].kg ? ' · ' + numText(Math.round(by[r].kg)) + ' kg' : '')})]); })
+          : [h('p', {class:'hint tempty', text:'In diesem Zeitraum kein Training gespeichert.'})]))]);
+  }
+  // Body values per day l.body[date] = {kg, fat, waist, chest, arm}; one measure at a time as a line.
+  var BODY = {kg: ['Körpergewicht', 'kg'], fat: ['Körperfett', '%'], waist: ['Bauch', 'cm'], chest: ['Brust', 'cm'], arm: ['Oberarm', 'cm']};
+  function bodyBox(l){
+    var t = today(), cur = (l.body || {})[t] || {}, sel = BODY[lsGet(KEY + ':tbm')] ? lsGet(KEY + ':tbm') : 'kg';
+    var pts = Object.keys(l.body || {}).sort().map(function(d){ return {t: d, v: l.body[d][sel]}; }).filter(function(p){ return typeof p.v === 'number'; });
+    return h('section', {class:'tbody'}, [h('h2', null, [h('span', {text:'Körper'}), h('span', {text:'heute eintragen'})]),
+      h('div', {class:'list'}, [h('div', {class:'bfields'}, Object.keys(BODY).map(function(k){
+          return h('label', {class:'tin'}, [h('span', {text: BODY[k][0]}), h('input', {type:'number', inputmode:'decimal', min:'0', step:'any', value: typeof cur[k] === 'number' ? String(cur[k]) : null, 'aria-label': BODY[k][0] + ' in ' + BODY[k][1],
+            onchange: function(e){ var v = parseFloat(String(e.target.value).replace(',', '.')), b = l.body = l.body || {}, x = b[t] = Object.assign({}, b[t] || {});
+              if (isNaN(v)) delete x[k]; else x[k] = v; var bp = {}; bp['body.' + t] = Object.keys(x).length ? x : DEL; if (!Object.keys(x).length) delete b[t]; push(l, bp); changed(); }}), h('small', {text: BODY[k][1]})]); })),
+        h('div', {class:'chips tmetrics', role:'group', 'aria-label':'Körperwert'}, Object.keys(BODY).map(function(k){
+          return h('button', {type:'button', class:'chip', 'aria-pressed': String(k === sel), text: BODY[k][0], onclick: function(){ lsSet(KEY + ':tbm', k); render(); }}); })),
+        valChart(BODY[sel][0] + ' (' + BODY[sel][1] + ')', BODY[sel][1], pts)])]);
+  }
+  function valChart(title, unit, pts){
+    var box = h('div', {class:'lchart'}, [h('h4', {text: title})]);
+    if (!pts.length){ box.appendChild(h('p', {class:'hint', text:'Noch keine Werte.'})); return box; }
+    var W = 320, H = 150, L = 40, R = 16, T = 14, B = 24, lo = Math.min.apply(null, pts.map(function(p){ return p.v; })), hi = Math.max.apply(null, pts.map(function(p){ return p.v; }));
+    var span = hi - lo || Math.max(1, hi * .05); lo = Math.max(0, lo - span * .2); hi = hi + span * .2;
+    var x = function(ix){ return pts.length === 1 ? (L + W - R) / 2 : L + ix * (W - L - R) / (pts.length - 1); }, y = function(v){ return T + (hi - v) * (H - T - B) / (hi - lo); };
+    var tip = function(p){ return shortDay(p.t) + ': ' + numText(p.v) + ' ' + unit; };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + title + ' über die Zeit">' +
+      [hi, (lo + hi) / 2, lo].map(function(v){ return '<line class="cgrid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="caxis" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + numText(Math.round(v * 10) / 10) + '</text>'; }).join('') +
+      '<text class="caxis" x="' + x(0) + '" y="' + (H - 6) + '" text-anchor="' + (pts.length === 1 ? 'middle' : 'start') + '">' + shortDay(pts[0].t) + '</text>' +
+      (pts.length > 1 ? '<text class="caxis" x="' + x(pts.length - 1) + '" y="' + (H - 6) + '" text-anchor="end">' + shortDay(pts[pts.length - 1].t) + '</text><polyline class="cline" points="' + pts.map(function(p, ix){ return x(ix) + ',' + y(p.v); }).join(' ') + '"/>' : '') +
+      pts.map(function(p, ix){ return '<g class="cpt" data-ix="' + ix + '"><circle class="chit" cx="' + x(ix) + '" cy="' + y(p.v) + '" r="14"/><circle class="cdot" cx="' + x(ix) + '" cy="' + y(p.v) + '" r="4.5"/><title>' + tip(p) + '</title></g>'; }).join('') + '</svg>';
+    var cap = h('p', {class:'ctip', text: 'Zuletzt ' + tip(pts[pts.length - 1])}), plot = h('div', {class:'cplot'}); plot.innerHTML = svg;
+    var show = function(e){ var g = e.target.closest && e.target.closest('.cpt'); if (g) cap.textContent = tip(pts[+g.getAttribute('data-ix')]); };
+    plot.addEventListener('pointerover', show); plot.addEventListener('click', show);
+    box.appendChild(plot); box.appendChild(cap);
+    return box;
+  }
+  // CSV (semicolon, decimal comma – opens as columns in a German Excel): one line per set, plus body values.
+  function exportCsv(l){
+    var q = function(v){ v = v === null || v === undefined ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var n = function(v){ return typeof v === 'number' ? numText(v) : ''; };
+    var rows = [['Datum', 'Übung', 'Körperregion', 'Satz', 'Gewicht kg', 'Wiederholungen', 'Aufwärmsatz', 'Dauer min', 'Notiz'].join(';')];
+    var lines = [];
+    l.items.forEach(function(i){ (i.th || []).forEach(function(x){
+      var ss = x.sets && x.sets.length ? x.sets : [{kg: x.kg, wh: x.wh}];
+      ss.forEach(function(z, ix){ lines.push([x.t, q(i.n), q(regionOf(i)), ix + 1, n(z.kg), q(z.wh), z.w ? 'ja' : '', n(x.du), q(((l.sess || {})[x.t] || {}).note || '')].join(';')); });
+    }); });
+    lines.sort();
+    var body = Object.keys(l.body || {}).sort().map(function(t){ var b = l.body[t]; return [t].concat(Object.keys(BODY).map(function(k){ return n(b[k]); })).join(';'); });
+    var csv = '﻿' + rows.concat(lines).join('\r\n') + (body.length ? '\r\n\r\n' + ['Datum'].concat(Object.keys(BODY).map(function(k){ return BODY[k][0] + ' ' + BODY[k][1]; })).join(';') + '\r\n' + body.join('\r\n') : '');
+    var a = h('a', {href: URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'})), download: (l.t || 'Training').replace(/[^\w\-äöüÄÖÜß ]+/g, '') + ' ' + today() + '.csv'});
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    toast('CSV mit ' + lines.length + ' Sätzen geladen');
   }
   // Übungen: every saved exercise by body region (rg; older entries may carry the region as note) with its photo or video.
   var REGIONS = ['Brust', 'Schultern', 'Rücken', 'Unterer Rücken', 'Bizeps', 'Trizeps', 'Unterarme', 'Bauch', 'Oberschenkel', 'Gesäß / Beinbeuger', 'Waden', 'Ganzkörper', 'Cardio', 'Dehnen'];
