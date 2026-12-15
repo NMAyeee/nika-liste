@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 167;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 168;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -652,7 +652,7 @@
         return auth.authStateReady().then(function(){ return auth.currentUser || m[1].signInAnonymously(auth); })
           .then(function(){
             fb = {db: db, fs: fs, uid: auth.currentUser.uid, auth: auth, authMod: m[1], user: auth.currentUser};
-            if (!auth.currentUser.isAnonymous){ data.account = {uid: auth.currentUser.uid, name: auth.currentUser.displayName || '', email: auth.currentUser.email || ''}; subscribeUser(); }
+            if (!auth.currentUser.isAnonymous){ data.account = {uid: auth.currentUser.uid, name: auth.currentUser.displayName || '', email: auth.currentUser.email || ''}; subscribeUser(); setTimeout(acctMoveLocal, 1500); }
             if (data.uid !== fb.uid){ data.uid = fb.uid; save(); }
             subscribeAll();
             queue.splice(0).forEach(function(q){ push(q[0], q[1]); });
@@ -816,7 +816,11 @@
   }
 
   // priv: the list only goes into the account (login, new list while signed in), not to the connected phones
+  // sharing[l.id] stops a second run for the same list (it would create a second copy in the cloud).
+  var sharing = {};
   function shareList(l, priv){
+    if (sharing[l.id] || l.shared) return Promise.resolve();
+    sharing[l.id] = true;
     status = 'Wird geteilt …'; render();
     return initFirebase().then(function(){
       var files = [];
@@ -835,7 +839,14 @@
           else { var p = {}; p['lists.' + sid] = {t: l.t}; spacePush(p); }
           changed(data.account ? 'In deinem Konto gespeichert' : data.space ? 'Geteilt – erscheint auch bei ' + whoText() : 'Geteilt – jetzt den Link senden');
         });
-    }).catch(function(e){ status = 'Teilen fehlgeschlagen' + ' (' + errText(e) + ')' + ' – bist du online?'; render(); });
+    }).catch(function(e){ status = 'Teilen fehlgeschlagen' + ' (' + errText(e) + ')' + ' – bist du online?'; render(); })
+      .then(function(){ delete sharing[l.id]; });
+  }
+  // Signed in: local-only lists (created offline, a failed share, a copy) move into the account, one after another.
+  function acctMoveLocal(){
+    if (!data.account) return Promise.resolve();
+    return data.lists.filter(function(l){ return !l.shared && !untouched(l); }).reduce(function(p, l){ return p.then(function(){ return shareList(l, true); }); }, Promise.resolve())
+      .then(function(){ prefsDirty(); });
   }
 
   function joinFromHash(){
@@ -3531,9 +3542,7 @@
     save();
     if (data.account){
       subscribeUser();
-      // local-only lists move into the account, one after another
-      data.lists.filter(function(l){ return !l.shared && !untouched(l); }).reduce(function(p, l){ return p.then(function(){ return shareList(l, true); }); }, Promise.resolve())
-        .then(function(){ prefsDirty(); });
+      acctMoveLocal();
     }
     render();
   }
@@ -3724,6 +3733,7 @@
       h('div', {class:'row'}, [
         h('button', {type:'button', class:'ghost', text:'Liste duplizieren', onclick: function(){
           var nl = copyList(l, l.t + ' (Kopie)'); data.lists.push(nl); data.current = nl.id; mode = ''; changed('Kopie angelegt');
+          if (data.account) shareList(nl, true);
         }}),
         h('button', {type:'button', class:'ghost', text:'Als Vorlage speichern', onclick: function(){
           data.templates = (data.templates || []).filter(function(t){ return t.t !== l.t; }).concat([templateOf(l)]);
