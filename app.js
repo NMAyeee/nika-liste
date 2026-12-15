@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 183;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 184;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -4382,6 +4382,7 @@
     if (x && x.sets && x.sets.length) return x.sets.map(function(s){ return {kg: s.kg, wh: s.wh, d: false}; });
     return Array.apply(null, Array(n || 3)).map(function(){ return {kg: typeof i.kg === 'number' ? i.kg : null, wh: i.wh || '', d: false}; });
   }
+  var setOpen = {};
   function todayRow(l, i){
     var iso = today(), save = function(){ pushItem(l, i); changed(); }, cardio = isCardio(i);
     var own = function(){ if (!i.cur || !i.cur.length) i.cur = curSets(i).map(function(s){ return {kg: s.kg, wh: s.wh, d: !!s.d}; }); return i.cur; };
@@ -4395,18 +4396,24 @@
     };
     var body;
     if (cardio) body = [h('label', {class:'tin'}, [h('span', {text:'Dauer'}), num('tdu', 'Dauer ' + i.n, i.du, function(v){ i.du = v; }), h('small', {text:'min'})])];
-    else body = curSets(i).map(function(s, ix){
+    else body = curSets(i).map(function(s, ix, all){
       var at = function(fn){ return function(v){ fn(own()[ix], v); }; };
-      return h('div', {class:'tset' + (s.d ? ' done' : '')}, [h('b', {class:'tsn', text: String(ix + 1)}),
+      // one set per exercise is open (default: the first not done), the others are one tap-able line
+      var open = setOpen[i.id] !== undefined && setOpen[i.id] < all.length ? setOpen[i.id] : Math.max(0, all.findIndex(function(z){ return !z.d; }));
+      if (ix !== open) return h('button', {type:'button', class:'tset tsc' + (s.d ? ' done' : ''), 'aria-label':'Satz ' + (ix + 1) + ' bearbeiten', onclick: function(){ setOpen[i.id] = ix; render(); }},
+        [h('b', {class:'tsn', text: String(ix + 1)}), h('span', {text: setText(s) || '–'}), h('span', {class:'tsmark', text: s.d ? '✓' : '○'})]);
+      return h('div', {class:'tset tsopen' + (s.d ? ' done' : '')}, [h('b', {class:'tsn', text: String(ix + 1)}),
         num('tkg', 'Gewicht Satz ' + (ix + 1), s.kg, at(function(x, v){ x.kg = v; })), h('small', {text:'kg'}),
         h('input', {class:'twh', maxlength:'12', value: s.wh || null, 'aria-label':'Wiederholungen Satz ' + (ix + 1), onchange: function(e){ own()[ix].wh = e.target.value.trim(); save(); }}), h('small', {text:'Wdh.'}),
         h('button', {type:'button', class:'tsok', 'aria-pressed': String(!!s.d), 'aria-label':'Satz ' + (ix + 1) + (s.d ? ' nicht erledigt' : ' erledigt'), text:'✓', onclick: function(){
-          beepInit(); var x = own()[ix]; x.d = !x.d; sync(); save();
+          beepInit(); var x = own()[ix]; x.d = !x.d; sync();
+          if (x.d){ var nx = own().findIndex(function(z){ return !z.d; }); setOpen[i.id] = nx < 0 ? ix : nx; }
+          save();
           var left = todayItems(l).some(function(y){ return !y.d; });
           if (x.d && i.ps && left) startRest(i.ps); else if (!left) stopRest(); }}),
-        h('button', {type:'button', class:'attdel', 'aria-label':'Satz ' + (ix + 1) + ' entfernen', text:'×', onclick: function(){ own().splice(ix, 1); sync(); save(); }})]);
+        h('button', {type:'button', class:'attdel', 'aria-label':'Satz ' + (ix + 1) + ' entfernen', text:'×', onclick: function(){ own().splice(ix, 1); delete setOpen[i.id]; sync(); save(); }})]);
     }).concat([h('button', {type:'button', class:'ghost taddset', text:'+ Satz', onclick: function(){
-      var c = own(), p = c[c.length - 1] || {kg: typeof i.kg === 'number' ? i.kg : null, wh: i.wh || ''}; c.push({kg: p.kg, wh: p.wh, d: false}); sync(); save(); }})]);
+      var c = own(), p = c[c.length - 1] || {kg: typeof i.kg === 'number' ? i.kg : null, wh: i.wh || ''}; c.push({kg: p.kg, wh: p.wh, d: false}); setOpen[i.id] = c.length - 1; sync(); save(); }})]);
     var hide = h('button', {type:'button', class:'hidebtn', title:'Nur heute ausblenden', 'aria-label': i.n + ' heute ausblenden', text:'Ausblenden', onclick: function(){
       var was = {ad: i.ad || '', hd: i.hd || ''};
       if (i.ad === iso) i.ad = ''; else i.hd = iso;
@@ -4425,30 +4432,45 @@
     var withTh = l.items.filter(function(i){ return (i.th || []).length; });
     var selId = lsGet(KEY + ':thx:' + l.id), sel = withTh.filter(function(i){ return i.id === selId; })[0] || withTh.slice().sort(function(a, b){ return b.th.length - a.th.length; })[0];
     var th = sel.th.slice().sort(function(a, b){ return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; });
+    var metric = METRICS[lsGet(KEY + ':thm')] ? lsGet(KEY + ':thm') : 'top';
     var chartBox = h('section', {class:'tchart'}, [h('h2', null, [h('span', {text:'Entwicklung'})]),
       h('div', {class:'list'}, [h('div', {class:'planrow'}, [h('select', {class:'catsel', 'aria-label':'Übung für die Entwicklung', onchange: function(e){ lsSet(KEY + ':thx:' + l.id, e.target.value); render(); }},
           byRegion(withTh).map(function(x){ return h('optgroup', {label: x.r}, x.its.map(function(i){ return h('option', {value: i.id, text: i.n, selected: i === sel}); })); }))]),
-        trainChart(th)])]);
+        h('div', {class:'chips tmetrics', role:'group', 'aria-label':'Kennzahl'}, Object.keys(METRICS).map(function(m){
+          return h('button', {type:'button', class:'chip', 'aria-pressed': String(m === metric), text: METRICS[m].t, onclick: function(){ lsSet(KEY + ':thm', m); render(); }}); })),
+        trainChart(th, metric)])]);
     return [h('div', {class:'groups'}, [chartBox].concat(ds.slice(0, 20).map(function(t){
       var d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10));
       return h('section', null, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'short', day:'numeric', month:'numeric', year:'numeric'})}), h('span', {text: by[t].length + (by[t].length === 1 ? ' Übung' : ' Übungen')})]),
         h('div', {class:'list'}, by[t].map(function(e){ return trainRow(e.i, {s: e.x.s, wh: e.x.wh, kg: e.x.kg, du: e.x.du}); }))]);
     })))];
   }
-  // One chart with all three values: date along the bottom, weight of the top set up the side, its reps as ×n at each point;
-  // without any weight the reps are the line. Tap or hover a point for date, weight, reps and all sets below the chart.
-  function trainChart(th){
-    var reps = function(wh){ var m = /(\d+(?:[.,]\d+)?)/.exec(wh || ''); return m ? parseFloat(m[1].replace(',', '.')) : null; };
-    var pts = th.map(function(x){ var t = topSet(x); return {t: x.t, kg: t.kg, wh: t.wh, x: x}; });
-    var byKg = pts.some(function(p){ return typeof p.kg === 'number'; });
-    pts = pts.map(function(p){ p.v = byKg ? p.kg : reps(p.wh); return p; }).filter(function(p){ return typeof p.v === 'number'; });
-    var box = h('div', {class:'lchart'}, [h('h4', {text: byKg ? 'Gewicht (kg) · ×n = Wiederholungen' : 'Wiederholungen'})]);
+  // Values per training day; sets of old entries without `sets` are rebuilt from s × wh at kg. 1RM after Epley.
+  function repsOf(wh){ var m = /(\d+(?:[.,]\d+)?)/.exec(wh || ''); return m ? parseFloat(m[1].replace(',', '.')) : null; }
+  function setsOf(x){ return x.sets && x.sets.length ? x.sets : Array.apply(null, Array(x.s || 1)).map(function(){ return {kg: x.kg, wh: x.wh}; }); }
+  function kgSets(x){ return setsOf(x).filter(function(z){ return typeof z.kg === 'number'; }); }
+  var METRICS = {
+    top: {t:'Schwerster Satz', u:'kg', f: function(x){ var t = topSet(x); return typeof t.kg === 'number' ? t.kg : null; }},
+    avg: {t:'Ø Gewicht', u:'kg', f: function(x){ var k = kgSets(x); return k.length ? Math.round(k.reduce(function(a, z){ return a + z.kg; }, 0) / k.length * 10) / 10 : null; }},
+    vol: {t:'Gesamtgewicht', u:'kg', f: function(x){ var k = kgSets(x); return k.length ? k.reduce(function(a, z){ return a + z.kg * (repsOf(z.wh) || 0); }, 0) : null; }},
+    orm: {t:'1RM geschätzt', u:'kg', f: function(x){ var k = kgSets(x); return k.length ? Math.round(Math.max.apply(null, k.map(function(z){ return z.kg * (1 + (repsOf(z.wh) || 0) / 30); })) * 10) / 10 : null; }},
+    reps: {t:'Wiederholungen', u:'Wdh.', f: function(x){ var r = setsOf(x).map(function(z){ return repsOf(z.wh); }).filter(function(v){ return v !== null; }); return r.length ? r.reduce(function(a, v){ return a + v; }, 0) : null; }},
+    sets: {t:'Sätze', u:'Sätze', f: function(x){ return x.s || (x.sets || []).length || null; }}
+  };
+  // One measure per chart over the dates; "Schwerster Satz" also writes its reps as ×n at each point.
+  // Tap or hover a point for the date and all sets of that day below the chart.
+  function trainChart(th, metric){
+    var M = METRICS[metric], reps = repsOf;
+    var pts = th.map(function(x){ var t = topSet(x); return {t: x.t, wh: t.wh, x: x, v: M.f(x)}; }).filter(function(p){ return typeof p.v === 'number'; });
+    var byKg = metric === 'top';
+    var box = h('div', {class:'lchart'}, [h('h4', {text: M.t + ' pro Training (' + M.u + ')' + (byKg ? ' · ×n = Wiederholungen' : '')})]);
+    if (!pts.length){ box.appendChild(h('p', {class:'hint', text: M.u === 'kg' ? 'Für diese Übung sind keine Gewichte gespeichert – wähle „Wiederholungen“.' : 'Noch keine Werte.'})); return box; }
     if (!pts.length){ box.appendChild(h('p', {class:'hint', text:'Noch keine Werte.'})); return box; }
     var W = 320, H = 170, L = 40, R = 16, T = 22, B = 24, lo = Math.min.apply(null, pts.map(function(p){ return p.v; })), hi = Math.max.apply(null, pts.map(function(p){ return p.v; }));
     var span = hi - lo || Math.max(1, hi * .2); lo = Math.max(0, lo - span * .2); hi = hi + span * .2;
     var x = function(ix){ return pts.length === 1 ? (L + W - R) / 2 : L + ix * (W - L - R) / (pts.length - 1); }, y = function(v){ return T + (hi - v) * (H - T - B) / (hi - lo); };
     var tick = function(v){ return numText(Math.round(v * 10) / 10); }, mid = (lo + hi) / 2;
-    var tip = function(p){ return shortDay(p.t) + ': ' + trainLine(p.x); };
+    var tip = function(p){ return shortDay(p.t) + ': ' + numText(p.v) + ' ' + M.u + ' · ' + trainLine(p.x); };
     var labels = pts.length <= 12;
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Entwicklung über die Zeit">' +
       [hi, mid, lo].map(function(v){ return '<line class="cgrid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="caxis" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + tick(v) + '</text>'; }).join('') +

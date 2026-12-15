@@ -62,6 +62,8 @@
   - [ ] am Handy testen
 - [x] Heute: einzelne Sätze mit Gewicht, Wdh. und ✓; Foto und Video zusammen; + im Wochenplan mit Trainingstag; Verlauf als ein Diagramm mit Datum, Gewicht und Wdh. (v183)
   - [ ] am Handy testen
+- [x] Heute: ein Satz pro Übung offen, die anderen kompakt; Verlauf mit Kennzahlen (schwerster Satz, Ø Gewicht, Gesamtgewicht, 1RM, Wdh., Sätze) (v184)
+  - [ ] am Handy testen
 - [ ] Test-Trainingsplan mit einem Monat Verlauf laden
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
