@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 163;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 164;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -2773,6 +2773,7 @@
         h('p', {class:'hint', text: scanner.msg})])]);
   }
   function aiTools(){
+    if (kind(cur()).train) return null;   // photo, recipe, dictation and barcode make no sense for exercises
     var bc = BD && navigator.mediaDevices ? h('button', {type:'button', class:'ghost', text:'Barcode', onclick: openScanner}) : null;
     if (!RECAPTCHA_KEY) return bc ? h('div', {class:'aitools'}, [bc]) : null;
     var l = cur(), pf = h('input', {type:'file', id:'rec-file', class:'visually-hidden', accept: PHOTO_ACCEPT, onchange: function(e){ recognize(l, e.target.files && e.target.files[0]); }});
@@ -3856,7 +3857,7 @@
   // Typing field above the groups (shown from 900 px): "2 l Milch, Brot" + Enter, read like "Text ohne KI".
   function quickAdd(l){
     var cat = l.catalog || {};
-    var inp = h('input', {id:'quick-add', list:'quick-names', autocomplete:'off', placeholder:'Eintrag hinzufügen – z. B. 2 l Milch, Brot', 'aria-label':'Eintrag hinzufügen', maxlength:'300'});
+    var inp = h('input', {id:'quick-add', list:'quick-names', autocomplete:'off', placeholder: kind(l).train ? 'Übung hinzufügen – z. B. Kniebeugen' : 'Eintrag hinzufügen – z. B. 2 l Milch, Brot', 'aria-label':'Eintrag hinzufügen', maxlength:'300'});
     return h('form', {class:'quickadd', onsubmit: function(e){
       e.preventDefault(); var t = inp.value.trim(); if (!t) return;
       var items = parseList(l, t) || [{n: t.slice(0, 120), q: 1, m: null, u: '', note: '', g: ''}];
