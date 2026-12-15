@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 173;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 174;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -3210,7 +3210,7 @@
     if (mode === 'look') root.appendChild(lookSettings());
 
     if (mode || !homeOn(l) || recOn(l) || planOn(l)) homeFreeze = null;
-    if (tv) (trainTab(l) === 'hist' ? trainHistView(l) : trainTab(l) === 'week' ? trainWeekView(l) : trainExView(l)).forEach(function(x){ if (x) root.appendChild(x); });
+    if (tv) (trainTab(l) === 'hist' ? trainHistView(l) : trainTab(l) === 'week' ? trainWeekView(l) : trainTodayView(l)).forEach(function(x){ if (x) root.appendChild(x); });
     else if (!mode && homeOn(l)) (recOn(l) ? recipeView(l) : planOn(l) ? planView(l) : homeList(l)).forEach(function(x){ if (x) root.appendChild(x); });
     // Groups sit in their own container: 2–3 columns on wide screens (CSS), one column on the phone.
     else if (mode !== 'list' && mode !== 'backup' && mode !== 'look' && mode !== 'konto'){
@@ -4266,37 +4266,44 @@
       h('button', {type:'button', class:'ghost', 'aria-label':'Nächste Woche', text:'›', onclick: function(){ trainWeek++; render(); }}),
       h('b', {text: 'KW ' + kw(days[0]) + ' · ' + fmt(days[0]) + '–' + fmt(days[6])})]);
     var planned = l.groups.some(function(g){ return (g.wd || []).length || (g.once || []).length; });
-    var secs = days.map(function(d){
-      var k = dayKey(d), iso = isoDay(d), wd = d.getDay() || 7, now = k === td, past = k < td;
-      var weekly = function(g){ return (g.wd || []).indexOf(wd) >= 0; }, once = function(g){ return (g.once || []).indexOf(iso) >= 0; };
-      var gs = l.groups.filter(function(g){ return weekly(g) || once(g); }), body = [], log = [];
-      // what was saved with "✓ Fertig" on this day
-      l.items.forEach(function(i){ (i.th || []).forEach(function(x){ if (x.t === iso) log.push({i: i, x: x}); }); });
-      log.forEach(function(e){ body.push(h('div', {class:'planrow tdone'}, [h('span', {class:'tok', 'aria-hidden':'true', text:'✓'}), h('span', {class:'rcbtn', text: e.i.n}), h('small', {class:'tline', text: trainLine(e.x)})])); });
-      gs.forEach(function(g){
-        var its = l.items.filter(function(i){ return i.g === g.id; });
-        var w = weekly(g);
-        body.push(h('div', {class:'tghead'}, [h('b', {text: g.t}), h('small', {class:'twhen', text: w ? 'jede Woche' : 'einmalig'}),
-          now && its.some(function(i){ return i.d || i.sd; }) ? h('button', {type:'button', class:'gdone', text:'✓ Fertig', 'aria-label':'Training ' + g.t + ' fertig', onclick: function(){ finishTraining(l, its); }}) : null,
-          h('button', {type:'button', class:'attdel', 'aria-label': g.t + (w ? ' nicht mehr jeden ' + WD[wd] : ' an diesem Tag entfernen'), title: w ? 'Nicht mehr an diesem Wochentag' : 'Nur an diesem Tag entfernen', text:'×',
-            onclick: function(){ if (once(g)) setOnce(l, g, iso, false); else setWd(l, g, wd, false); }})]));
-        if (now) its.forEach(function(i){ body.push(row(l, i)); });
-        else if (!(past && log.length)) its.forEach(function(i){ var r = trainRow(i, i); if (past) r.classList.add('missed'); body.push(r); });
-        if (!its.length) body.push(h('p', {class:'hint tempty', text:'Noch keine Übungen – im Reiter „Übungen“ anlegen.'}));
-      });
-      if (!gs.length && !log.length) body.push(h('div', {class:'dayinfo', text:'Ruhetag'}));
-      var free = l.groups.filter(function(g){ return gs.indexOf(g) < 0; });
-      if (free.length) body.push(h('div', {class:'planrow'}, [h('select', {class:'catsel', 'aria-label':'Trainingstag für jeden ' + d.toLocaleDateString('de-AT', {weekday:'long'}), onchange: function(e){
-        var v = e.target.value, g = l.groups.filter(function(x){ return x.id === v.slice(2); })[0]; if (!g) return;
-        if (v.charAt(0) === 'w') setWd(l, g, wd, true); else setOnce(l, g, iso, true); }},
-        [h('option', {value:'', text:'+ Trainingstag …'}),
-          h('optgroup', {label:'Nur am ' + fmt(d)}, free.map(function(g){ return h('option', {value: 'o:' + g.id, text: g.t + ' – einmalig'}); })),
-          h('optgroup', {label:'Jeden ' + d.toLocaleDateString('de-AT', {weekday:'long'})}, free.map(function(g){ return h('option', {value: 'w:' + g.id, text: g.t + ' – jede Woche'}); }))])]));
-      return h('section', {class: now ? 'today' : null}, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'long'})}), h('span', {text: fmt(d)})]),
-        h('div', {class:'list'}, body)]);
+    return [nav, planned ? null : h('p', {class:'hint', text:'Wähle bei einem Tag „+ Trainingstag“ – einmalig oder jede Woche. Die Trainingstage legst du unter Übungen → „Alle Übungen“ an.'}),
+      h('div', {class:'groups weekgrid'}, days.map(function(d){ return trainDay(l, d, td, fmt, false); }))];
+  }
+  function trainDay(l, d, td, fmt, solo){
+    var k = dayKey(d), iso = isoDay(d), wd = d.getDay() || 7, now = k === td, past = k < td;
+    var weekly = function(g){ return (g.wd || []).indexOf(wd) >= 0; }, once = function(g){ return (g.once || []).indexOf(iso) >= 0; };
+    var gs = l.groups.filter(function(g){ return weekly(g) || once(g); }), body = [], log = [];
+    // what was saved with "✓ Fertig" on this day
+    l.items.forEach(function(i){ (i.th || []).forEach(function(x){ if (x.t === iso) log.push({i: i, x: x}); }); });
+    log.forEach(function(e){ body.push(h('div', {class:'planrow tdone'}, [h('span', {class:'tok', 'aria-hidden':'true', text:'✓'}), h('span', {class:'rcbtn', text: e.i.n}), h('small', {class:'tline', text: trainLine(e.x)})])); });
+    gs.forEach(function(g){
+      var its = l.items.filter(function(i){ return i.g === g.id; });
+      var w = weekly(g);
+      body.push(h('div', {class:'tghead'}, [h('b', {text: g.t}), h('small', {class:'twhen', text: w ? 'jede Woche' : 'einmalig'}),
+        now && its.some(function(i){ return i.d || i.sd; }) ? h('button', {type:'button', class:'gdone', text:'✓ Fertig', 'aria-label':'Training ' + g.t + ' fertig', onclick: function(){ finishTraining(l, its); }}) : null,
+        h('button', {type:'button', class:'attdel', 'aria-label': g.t + (w ? ' nicht mehr jeden ' + WD[wd] : ' an diesem Tag entfernen'), title: w ? 'Nicht mehr an diesem Wochentag' : 'Nur an diesem Tag entfernen', text:'×',
+          onclick: function(){ if (once(g)) setOnce(l, g, iso, false); else setWd(l, g, wd, false); }})]));
+      if (now) its.forEach(function(i){ body.push(row(l, i)); });
+      else if (!(past && log.length)) its.forEach(function(i){ var r = trainRow(i, i); if (past) r.classList.add('missed'); body.push(r); });
+      if (!its.length) body.push(h('p', {class:'hint tempty', text:'Noch keine Übungen – unter „Alle Übungen“ anlegen.'}));
     });
-    return [nav, planned ? null : h('p', {class:'hint', text:'Wähle bei einem Tag „+ Trainingstag“ – einmalig oder jede Woche. Die Trainingstage sind die Gruppen aus dem Reiter „Übungen“.'}),
-      h('div', {class:'groups weekgrid'}, secs)];
+    if (!gs.length && !log.length) body.push(h('div', {class:'dayinfo', text: solo ? 'Heute ist Ruhetag – oder unten einen Trainingstag wählen.' : 'Ruhetag'}));
+    var free = l.groups.filter(function(g){ return gs.indexOf(g) < 0; });
+    if (free.length) body.push(h('div', {class:'planrow'}, [h('select', {class:'catsel', 'aria-label':'Trainingstag für jeden ' + d.toLocaleDateString('de-AT', {weekday:'long'}), onchange: function(e){
+      var v = e.target.value, g = l.groups.filter(function(x){ return x.id === v.slice(2); })[0]; if (!g) return;
+      if (v.charAt(0) === 'w') setWd(l, g, wd, true); else setOnce(l, g, iso, true); }},
+      [h('option', {value:'', text:'+ Trainingstag …'}),
+        h('optgroup', {label:'Nur am ' + fmt(d)}, free.map(function(g){ return h('option', {value: 'o:' + g.id, text: g.t + ' – einmalig'}); })),
+        h('optgroup', {label:'Jeden ' + d.toLocaleDateString('de-AT', {weekday:'long'})}, free.map(function(g){ return h('option', {value: 'w:' + g.id, text: g.t + ' – jede Woche'}); }))])]));
+    return h('section', {class: now && !solo ? 'today' : null}, [h('h2', null, [h('span', {text: (solo ? 'Heute · ' : '') + d.toLocaleDateString('de-AT', {weekday:'long'})}), h('span', {text: fmt(d)})]),
+      h('div', {class:'list'}, body)]);
+  }
+  // Übungen: today's training first; "Alle Übungen" opens every exercise to look at, change and sort.
+  function trainTodayView(l){
+    var all = lsGet(KEY + ':texall:' + l.id) === '1', fmt = function(d){ return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
+    return [h('div', {class:'groups'}, [trainDay(l, new Date(), dayKey(new Date()), fmt, true)]),
+      h('button', {type:'button', class:'ghost texall', 'aria-expanded': String(all), text: (all ? '▾ ' : '▸ ') + 'Alle Übungen (' + l.items.length + ') ansehen und bearbeiten',
+        onclick: function(){ lsSet(KEY + ':texall:' + l.id, all ? '0' : '1'); render(); }})].concat(all ? trainExView(l) : []);
   }
   function trainHistView(l){
     var by = {};
