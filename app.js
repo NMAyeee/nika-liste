@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 164;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 165;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -10,12 +10,13 @@
   function blankList(t){ return {id: uid('l'), t: t, groups: [{id: uid('g'), t: 'Allgemein'}], items: []}; }
   function untouched(x){ return !x.shared && !x.items.length && x.t === 'Meine Liste'; }
   // Category l.k switches features on/off; lists without one ('other') keep everything as before.
+  // tools = buttons above the add form: f photo, r recipe / list, d dictation, b barcode (food only).
   var KINDS = {
-    shop:    {t:'Einkaufsliste', done:'gekauft', price:1, qty:1, who:1, remember:1, bill:1, clear:1, tiles:1, shop:1},
-    collect: {t:'Sammelliste', done:'gesammelt', price:1, qty:1, progress:1, cond:1, wish:1},
-    todo:    {t:'To-Do-Liste', done:'erledigt', who:1, clear:1, due:1, pri:1},
-    train:   {t:'Trainingsplan', done:'erledigt', train:1},
-    other:   {t:'Andere (alles)', done:'erledigt', price:1, qty:1, who:1, remember:1, bill:1, clear:1, tiles:1, shop:1, pri:1}
+    shop:    {t:'Einkaufsliste', tools:'frdb', done:'gekauft', price:1, qty:1, who:1, remember:1, bill:1, clear:1, tiles:1, shop:1},
+    collect: {t:'Sammelliste', tools:'frd', done:'gesammelt', price:1, qty:1, progress:1, cond:1, wish:1},
+    todo:    {t:'To-Do-Liste', tools:'d', done:'erledigt', who:1, clear:1, due:1, pri:1},
+    train:   {t:'Trainingsplan', tools:'', done:'erledigt', train:1},
+    other:   {t:'Andere (alles)', tools:'frdb', done:'erledigt', price:1, qty:1, who:1, remember:1, bill:1, clear:1, tiles:1, shop:1, pri:1}
   };
   function kind(l){ return KINDS[l.k] || KINDS.other; }
   function rem(l){ return !!l.remember && !!kind(l).remember; }
@@ -2773,14 +2774,15 @@
         h('p', {class:'hint', text: scanner.msg})])]);
   }
   function aiTools(){
-    if (kind(cur()).train) return null;   // photo, recipe, dictation and barcode make no sense for exercises
-    var bc = BD && navigator.mediaDevices ? h('button', {type:'button', class:'ghost', text:'Barcode', onclick: openScanner}) : null;
-    if (!RECAPTCHA_KEY) return bc ? h('div', {class:'aitools'}, [bc]) : null;
-    var l = cur(), pf = h('input', {type:'file', id:'rec-file', class:'visually-hidden', accept: PHOTO_ACCEPT, onchange: function(e){ recognize(l, e.target.files && e.target.files[0]); }});
+    var l = cur(), k = kind(l), on = function(c){ return k.tools.indexOf(c) >= 0; };
+    var bc = on('b') && BD && navigator.mediaDevices ? h('button', {type:'button', class:'ghost', text:'Barcode', onclick: openScanner}) : null;
+    var dc = on('d') && SR ? micBtn('Diktieren', function(){ openAiAdd(true); }) : null;
+    if (!RECAPTCHA_KEY || !(on('f') || on('r'))) return bc || dc ? h('div', {class:'aitools'}, [dc, bc]) : null;
+    var pf = h('input', {type:'file', id:'rec-file', class:'visually-hidden', accept: PHOTO_ACCEPT, onchange: function(e){ recognize(l, e.target.files && e.target.files[0]); }});
     return h('div', {class:'aitools'}, [
-      h('label', {class:'aibtn', for:'rec-file', text:'Foto erkennen (KI)'}), pf,
-      h('button', {type:'button', class:'ghost', text:'Rezept / Liste (KI)', onclick: function(){ openAiAdd(false); }}),
-      SR ? micBtn('Diktieren', function(){ openAiAdd(true); }) : null, bc]);
+      on('f') ? h('label', {class:'aibtn', for:'rec-file', text:'Foto erkennen (KI)'}) : null, on('f') ? pf : null,
+      on('r') ? h('button', {type:'button', class:'ghost', text: k.shop ? 'Rezept / Liste (KI)' : 'Liste (KI)', onclick: function(){ openAiAdd(false); }}) : null,
+      dc, bc]);
   }
   function aiSheet(l){
     var close = function(){ aiAdd = null; aiText = ''; render(); };
