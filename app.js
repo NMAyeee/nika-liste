@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 175;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 176;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -4665,7 +4665,10 @@
           if (validData(s)){ data = s; mode = ''; return changed('Backup geladen'); }
           if (validList(s)){
             var nl = {id: uid('l'), t: s.t || 'Importierte Liste', groups: s.groups, items: s.items};
-            data.lists.push(nl); data.current = nl.id; mode = ''; return changed('Liste aus Backup hinzugefügt');
+            if (KINDS[s.k]) nl.k = s.k;
+            data.lists.push(nl); data.current = nl.id; mode = ''; changed('Liste aus Backup hinzugefügt');
+            if (data.account) shareList(nl, true);
+            return;
           }
           status = 'Das ist kein gültiges Backup – bitte den kompletten kopierten Text einfügen.'; render();
         }})])

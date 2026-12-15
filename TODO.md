@@ -48,6 +48,8 @@
   - [x] am Handy testen
 - [x] Trainingsplan: Reiter Übungen – Wochenplan – Verlauf, Übungen-Ansicht zum Ansehen/Ändern/Sortieren (v173); eigene Reiter Heute und Übungen (v175)
   - [ ] am Handy testen
+- [x] Liste aus Backup laden behält die Listenart und kommt ins Konto (v176)
+- [ ] Test-Trainingsplan (4 Tage, 35 Übungen) über Backup laden und testen
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
 
