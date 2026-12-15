@@ -53,6 +53,8 @@
   - [x] am Handy testen
 - [x] Alles Sortierbare per Ziehen (Griff ⠿): Laden-Reihenfolge, Zutaten, Wochenplan, Gruppen, Listen (v155)
   - [x] am Handy testen
+- [x] Trainingsplan als Listenart: Sätze × Wdh., Gewicht, Dauer, Pausen-Timer, „✓ Fertig“ mit Verlauf (v163)
+  - [ ] am Handy testen
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
 

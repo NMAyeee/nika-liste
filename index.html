@@ -413,6 +413,19 @@ form.add .qchip.in{border-color:var(--accent);background:var(--accent-soft);colo
 .item .note .pri.p2{color:#fff;background:#E0A100}
 .item .note .pri.p3{color:var(--muted);border:1px solid var(--line)}
 .item .note .subcount{font-weight:700}
+.item .note .tr{display:contents}
+.item .note .tplan{font-weight:700;color:var(--ink)}
+.item .note .tset{font-weight:800;color:var(--accent)}
+.setbtn{flex:none;min-width:44px;height:36px;padding:0 10px;border-radius:999px;border:2px solid var(--accent);background:var(--surface);color:var(--accent);font:800 14px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
+.gdone{flex:none;height:30px;padding:0 10px;border-radius:8px;border:0;background:var(--ok);color:#fff;font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
+.restbar{position:fixed;left:max(16px,calc(50% - 304px));bottom:calc(env(safe-area-inset-bottom,0px) + 26px);z-index:12;display:flex;align-items:center;gap:10px;max-width:calc(100% - 100px);padding:6px 6px 6px 16px;border-radius:999px;background:var(--ink);color:var(--bg);font:700 14px "Nunito Sans",system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.restbar .rtime{font:800 20px/1 "Nunito Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;min-width:52px}
+.restbar button{flex:none;border:0;border-radius:999px;padding:8px 12px;background:var(--accent);color:#fff;font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
+.restbar button.ghost{background:transparent;color:var(--bg);border:1px solid currentColor}
+.thist{display:grid;gap:4px;margin-top:6px;font-size:14px}
+.thist h4{margin:0 0 2px}
+.thist div{display:flex;gap:10px}
+.thist b{flex:none;min-width:70px}
 .subs{display:grid;gap:2px;margin-top:6px}
 .sub{display:flex;align-items:center;gap:8px;font-size:14px}
 .sub.done span:not(.pchip){text-decoration:line-through;color:var(--muted)}
