@@ -43,6 +43,8 @@
 - [x] Trainingsplan: Reiter Woche (wie Wochenplan, feste Wochentage pro Trainingstag), Übungen, Verlauf (v170)
   - [x] am Handy testen
 - [x] Trainingstag einmalig oder jede Woche hinzufügen (v171)
+  - [x] am Handy testen
+- [x] +-Fenster öffnet am Handy ohne Tastatur (v172)
   - [ ] am Handy testen
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy

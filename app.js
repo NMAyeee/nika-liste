@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 171;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 172;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -3284,7 +3284,8 @@
   }
   function openAdd(gid){
     adding = gid; status = ''; render();
-    var n = $('add-name'); if (n) n.focus();
+    // on touch devices the keyboard would cover the form: it only opens when the name field is tapped
+    var n = MOUSE.matches && $('add-name'); if (n) n.focus();
   }
   function addSheet(l){
     return h('div', null, [
