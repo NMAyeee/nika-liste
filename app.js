@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 181;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 182;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -4176,7 +4176,9 @@
   function shortDay(t){ return t.slice(8, 10) + '.' + t.slice(5, 7) + '.'; }
   function setsText(s, wh){ return s && wh ? s + ' × ' + wh : s ? s + (s === 1 ? ' Satz' : ' Sätze') : wh ? wh + ' Wdh.' : ''; }
   function trainLine(x){ return [setsText(x.s || x.ss, x.wh), typeof x.kg === 'number' ? numText(x.kg) + ' kg' : '', typeof x.du === 'number' ? numText(x.du) + ' min' : ''].filter(Boolean).join(' · '); }
-  function lastTrain(i){ var x = (i.th || [])[(i.th || []).length - 1]; return x ? 'zuletzt ' + shortDay(x.t) + (trainLine(x) ? ': ' + trainLine(x) : '') : ''; }
+  function lastOf(i){ return (i.th || [])[(i.th || []).length - 1] || null; }
+  function lastTrain(i){ var x = lastOf(i); return x ? 'Letztes Mal ' + shortDay(x.t) + (trainLine(x) ? ': ' + trainLine(x) : '') : ''; }
+  function isCardio(i){ return regionOf(i) === 'Cardio' || (typeof i.du === 'number' && !i.ss); }
   function trainText(i){
     var c = [];
     if (i.sd && !i.d && i.ss > 1) c.push(h('span', {class:'tset', text: 'Satz ' + i.sd + '/' + i.ss}));
@@ -4187,12 +4189,12 @@
   }
   // One tap per set: counts it, ticks the exercise after the last set and starts the pause.
   function setBtn(l, i){
-    return h('button', {type:'button', class:'setbtn', 'aria-label': 'Satz fertig: ' + i.n, title:'Satz fertig', text: i.ss > 1 ? (i.sd || 0) + '/' + i.ss : '✓',
+    return h('button', {type:'button', class:'setbtn', 'aria-label': 'Satz fertig: ' + i.n, title:'Satz fertig', text: i.ss ? (i.sd || 0) + '/' + i.ss : (i.sd || 0) + ' ✓',
       onpointerdown: function(e){ e.stopPropagation(); },
       onclick: function(e){
         e.preventDefault(); e.stopPropagation(); beepInit();
         i.sd = (i.sd || 0) + 1;
-        if (i.sd >= (i.ss || 1)){ i.sd = i.ss || 0; i.d = true; logAct(l, 'done', [i.n]); }
+        if (i.ss && i.sd >= i.ss){ i.sd = i.ss; i.d = true; logAct(l, 'done', [i.n]); }
         pushItem(l, i);
         var left = todayItems(l).some(function(x){ return !x.d; });
         if (i.ps && left) startRest(i.ps); else if (!left) stopRest();
@@ -4232,7 +4234,8 @@
     var t = today(), n = 0;
     all.forEach(function(i){
       if (!i.d && !i.sd) return;
-      i.th = (i.th || []).concat([{t: t, s: i.d ? i.ss || 0 : i.sd, wh: i.wh || '', kg: typeof i.kg === 'number' ? i.kg : null, du: typeof i.du === 'number' ? i.du : null}]).slice(-30);
+      var st = i.sd || (i.d ? i.ss || 0 : 0); if (st) i.ss = st;
+      i.th = (i.th || []).concat([{t: t, s: st, wh: i.wh || '', kg: typeof i.kg === 'number' ? i.kg : null, du: typeof i.du === 'number' ? i.du : null}]).slice(-30);
       i.d = false; i.sd = 0; pushItem(l, i); n++;
     });
     stopRest(); changed(); toast(n ? 'Training gespeichert · ' + n + (n === 1 ? ' Übung' : ' Übungen') : 'Noch keine Übung erledigt');
@@ -4282,7 +4285,11 @@
       [h('option', {value:'', text: label + ' …'})].concat(byRegion(its).map(function(x){
         return h('optgroup', {label: x.r}, x.its.map(function(i){ return h('option', {value: i.id, text: i.n}); })); })))]);
   }
-  function trainRow(i, x){ return h('div', {class:'planrow'}, [h('span', {class:'rcbtn', text: i.n}), h('small', {class:'tline', text: trainLine(x) || ''})]); }
+  // x = values to show (a history entry shows its date), del = {lab, fn} for a × at the end
+  function trainRow(i, x, del){
+    return h('div', {class:'planrow tprow'}, [h('div', {class:'tpt'}, [h('span', {class:'tpn', text: i.n}), x && trainLine(x) ? h('small', {class:'tline', text: (x.t ? 'Letztes Mal ' + shortDay(x.t) + ': ' : '') + trainLine(x)}) : null]),
+      del ? h('button', {type:'button', class:'attdel', 'aria-label': del.lab, title: del.lab, text:'×', onclick: del.fn}) : null]);
+  }
   function media(i){
     if (i.ph) return thumb(i.ph);
     var u = i.vid ? safeUrl(i.vid) : null;
@@ -4297,7 +4304,7 @@
       h('button', {type:'button', class:'ghost', 'aria-label':'Nächste Woche', text:'›', onclick: function(){ trainWeek++; render(); }}),
       h('b', {text: 'KW ' + kw(days[0]) + ' · ' + fmt(days[0]) + '–' + fmt(days[6])})]);
     var planned = l.groups.some(function(g){ return (g.wd || []).length || (g.once || []).length; });
-    return [nav, trainDayAdd(l), planned ? null : h('p', {class:'hint', text:'Lege oben einen Trainingstag an und wähle dann bei einem Tag „+ Trainingstag“ – einmalig oder jede Woche.'}),
+    return [nav, planned ? null : h('p', {class:'hint', text:'Wähle bei einem Tag „+ Trainingstag …“ – einen bestehenden oder „Neuer Trainingstag“, einmalig oder jede Woche.'}),
       h('div', {class:'groups weekgrid'}, days.map(function(d){ return trainDay(l, d, td, fmt); }))];
   }
   function trainDay(l, d, td, fmt){
@@ -4305,17 +4312,15 @@
     var weekly = function(g){ return (g.wd || []).indexOf(wd) >= 0; }, once = function(g){ return (g.once || []).indexOf(iso) >= 0; };
     var gs = dayGroups(l, d), body = [], log = [];
     l.items.forEach(function(i){ (i.th || []).forEach(function(x){ if (x.t === iso) log.push({i: i, x: x}); }); });
-    log.forEach(function(e){ body.push(h('div', {class:'planrow tdone'}, [h('span', {class:'tok', 'aria-hidden':'true', text:'✓'}), h('span', {class:'rcbtn', text: e.i.n}), h('small', {class:'tline', text: trainLine(e.x)})])); });
+    log.forEach(function(e){ var r = trainRow(e.i, {s: e.x.s, wh: e.x.wh, kg: e.x.kg, du: e.x.du}); r.classList.add('tdone'); r.insertBefore(h('span', {class:'tok', 'aria-hidden':'true', text:'✓'}), r.firstChild); body.push(r); });
     gs.forEach(function(g){
       var its = exOf(l, g), w = weekly(g);
-      body.push(h('div', {class:'tghead'}, [h('b', {text: g.t}), h('small', {class:'twhen', text: w ? 'jede Woche' : 'einmalig'}),
+      body.push(h('div', {class:'tghead'}, [h('div', {class:'tgt'}, [h('b', {text: g.t}), h('small', {class:'twhen', text: w ? 'jede Woche' : 'einmalig'})]),
         h('button', {type:'button', class:'attdel', 'aria-label': g.t + (w ? ' nicht mehr jeden ' + WD[wd] : ' an diesem Tag entfernen'), title: w ? 'Nicht mehr an diesem Wochentag' : 'Nur an diesem Tag entfernen', text:'×',
           onclick: function(){ if (once(g)) setOnce(l, g, iso, false); else setWd(l, g, wd, false); }})]));
       if (!(past && log.length)) its.forEach(function(i){
-        var r = trainRow(i, {});
+        var r = trainRow(i, lastOf(i), past ? null : {lab: i.n + ' aus ' + g.t + ' nehmen', fn: function(){ setEx(l, g, its.filter(function(x){ return x !== i; })); }});
         if (past) r.classList.add('missed');
-        else r.appendChild(h('button', {type:'button', class:'attdel', 'aria-label': i.n + ' aus ' + g.t + ' nehmen', title:'Aus diesem Trainingstag nehmen', text:'×',
-          onclick: function(){ setEx(l, g, its.filter(function(x){ return x !== i; })); }}));
         body.push(r);
       });
       if (!past){
@@ -4325,13 +4330,19 @@
       }
     });
     if (!gs.length && !log.length) body.push(h('div', {class:'dayinfo', text:'Ruhetag'}));
-    var free = l.groups.filter(function(g){ return gs.indexOf(g) < 0; });
-    if (free.length && !past) body.push(h('div', {class:'planrow'}, [h('select', {class:'catsel', 'aria-label':'Trainingstag für ' + d.toLocaleDateString('de-AT', {weekday:'long'}), onchange: function(e){
-      var v = e.target.value, g = l.groups.filter(function(x){ return x.id === v.slice(2); })[0]; if (!g) return;
+    var free = l.groups.filter(function(g){ return gs.indexOf(g) < 0; }), wname = d.toLocaleDateString('de-AT', {weekday:'long'});
+    if (!past) body.push(h('div', {class:'planrow'}, [h('select', {class:'catsel', 'aria-label':'Trainingstag für ' + wname, onchange: function(e){
+      var v = e.target.value, g = l.groups.filter(function(x){ return x.id === v.slice(2); })[0];
+      if (v.slice(2) === 'new'){
+        var t = (window.prompt('Name des neuen Trainingstags', '') || '').trim().slice(0, 60);
+        if (!t){ e.target.value = ''; return; }
+        g = {id: uid('g'), t: t, ex: []}; l.groups.push(g);
+      }
+      if (!g) return;
       if (v.charAt(0) === 'w') setWd(l, g, wd, true); else setOnce(l, g, iso, true); }},
       [h('option', {value:'', text:'+ Trainingstag …'}),
-        h('optgroup', {label:'Nur am ' + fmt(d)}, free.map(function(g){ return h('option', {value: 'o:' + g.id, text: g.t + ' – einmalig'}); })),
-        h('optgroup', {label:'Jeden ' + d.toLocaleDateString('de-AT', {weekday:'long'})}, free.map(function(g){ return h('option', {value: 'w:' + g.id, text: g.t + ' – jede Woche'}); }))])]));
+        h('optgroup', {label:'Nur am ' + fmt(d)}, free.map(function(g){ return h('option', {value: 'o:' + g.id, text: g.t}); }).concat([h('option', {value:'o:new', text:'Neuer Trainingstag …'})])),
+        h('optgroup', {label:'Jeden ' + wname}, free.map(function(g){ return h('option', {value: 'w:' + g.id, text: g.t}); }).concat([h('option', {value:'w:new', text:'Neuer Trainingstag …'})]))])]));
     return h('section', {class: now ? 'today' : null}, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'long'})}), h('span', {text: fmt(d)})]),
       h('div', {class:'list'}, body)]);
   }
@@ -4341,10 +4352,13 @@
   function trainTodayView(l){
     var iso = today(), d = new Date(), gs = dayGroups(l, d), its = todayItems(l), log = [], body = [];
     l.items.forEach(function(i){ (i.th || []).forEach(function(x){ if (x.t === iso) log.push({i: i, x: x}); }); });
-    log.forEach(function(e){ body.push(h('div', {class:'planrow tdone'}, [h('span', {class:'tok', 'aria-hidden':'true', text:'✓'}), h('span', {class:'rcbtn', text: e.i.n}), h('small', {class:'tline', text: trainLine(e.x)})])); });
+    log.forEach(function(e){ var r = trainRow(e.i, {s: e.x.s, wh: e.x.wh, kg: e.x.kg, du: e.x.du}); r.classList.add('tdone'); r.insertBefore(h('span', {class:'tok', 'aria-hidden':'true', text:'✓'}), r.firstChild); body.push(r); });
     its.forEach(function(i){ body.push(todayRow(l, i)); });
     if (!its.length && !log.length) body.push(h('div', {class:'dayinfo', text: gs.length ? 'Alle Übungen für heute ausgeblendet.' : 'Heute ist Ruhetag – unten kannst du trotzdem Übungen hinzufügen.'}));
-    var rest = l.items.filter(function(i){ return its.indexOf(i) < 0; });
+    var hidden = l.items.filter(function(i){ return i.hd === iso; });
+    if (hidden.length) body.push(h('div', {class:'thidden'}, [h('span', {text:'Ausgeblendet:'})].concat(hidden.map(function(i){
+      return h('button', {type:'button', class:'chip', title:'Wieder einblenden', text: i.n + ' einblenden', onclick: function(){ i.hd = ''; pushItem(l, i); changed('„' + i.n + '“ wieder eingeblendet'); }}); }))));
+    var rest = l.items.filter(function(i){ return its.indexOf(i) < 0 && hidden.indexOf(i) < 0; });
     if (rest.length) body.push(exSelect(rest, '+ Übung für heute', function(id){ var i = itemById(l, id); i.ad = iso; i.hd = ''; pushItem(l, i); changed('„' + i.n + '“ für heute dazu'); }));
     else if (!l.items.length) body.push(h('p', {class:'hint tempty', text:'Noch keine Übungen – im Reiter „Übungen“ anlegen.'}));
     var done = its.filter(function(i){ return i.d || i.sd; }).length;
@@ -4360,12 +4374,14 @@
       return h('label', {class:'tin'}, [h('span', {text: lab}), h('input', {class: cls, type:'number', inputmode:'decimal', min:'0', step:'any', value: typeof val === 'number' ? String(val) : null,
         'aria-label': lab + ' ' + i.n, onchange: function(e){ var v = parseFloat(String(e.target.value).replace(',', '.')); set(isNaN(v) ? null : v); save(); }}), unit ? h('small', {text: unit}) : null]);
     };
-    var cardio = typeof i.du === 'number' && !i.ss;
+    var cardio = isCardio(i);
+    var sets = function(dx){ i.sd = Math.max(0, (i.sd || 0) + dx); i.d = !!i.ss && i.sd >= i.ss; if (i.d) i.sd = i.ss; save(); };
     var fields = cardio ? [num('tdu', 'Dauer', 'min', i.du, function(v){ i.du = v; })]
       : [num('tkg', 'Gewicht', 'kg', i.kg, function(v){ i.kg = v; }),
          h('label', {class:'tin'}, [h('span', {text:'Wdh.'}), h('input', {class:'twh', maxlength:'12', value: i.wh || null, 'aria-label':'Wiederholungen ' + i.n,
            onchange: function(e){ i.wh = e.target.value.trim(); save(); }})]),
-         i.ss ? h('span', {class:'tsets', text: (i.sd || 0) + '/' + i.ss + ' Sätze'}) : null];
+         h('span', {class:'tin tsets'}, [h('span', {text:'Sätze'}), h('button', {type:'button', class:'tstep', 'aria-label':'Einen Satz weniger', text:'−', disabled: !i.sd, onclick: function(){ sets(-1); }}),
+           h('b', {text: (i.sd || 0) + (i.ss ? '/' + i.ss : '')}), h('button', {type:'button', class:'tstep', 'aria-label':'Einen Satz mehr', text:'+', onclick: function(){ sets(1); }})])];
     var hide = h('button', {type:'button', class:'hidebtn', title:'Nur heute ausblenden', 'aria-label': i.n + ' heute ausblenden', text:'Ausblenden', onclick: function(){
       var was = {ad: i.ad || '', hd: i.hd || ''};
       if (i.ad === iso) i.ad = ''; else i.hd = iso;
@@ -4373,7 +4389,7 @@
     }});
     return h('div', {class:'trow' + (i.d ? ' done' : '')}, [
       h('div', {class:'ttop'}, [cb, media(i), h('div', {class:'txt'}, [h('div', {class:'name', text: i.n}), lastTrain(i) ? h('div', {class:'note', text: lastTrain(i)}) : null]),
-        !i.d && (i.ss > 1 || i.ps) ? setBtn(l, i) : null, hide]),
+        !i.d && !cardio ? setBtn(l, i) : null, hide]),
       h('div', {class:'tfields'}, fields)]);
   }
 
@@ -4395,7 +4411,7 @@
     return [h('div', {class:'groups'}, [chartBox].concat(ds.slice(0, 20).map(function(t){
       var d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10));
       return h('section', null, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'short', day:'numeric', month:'numeric', year:'numeric'})}), h('span', {text: by[t].length + (by[t].length === 1 ? ' Übung' : ' Übungen')})]),
-        h('div', {class:'list'}, by[t].map(function(e){ return trainRow(e.i, e.x); }))]);
+        h('div', {class:'list'}, by[t].map(function(e){ return trainRow(e.i, {s: e.x.s, wh: e.x.wh, kg: e.x.kg, du: e.x.du}); }))]);
     })))];
   }
   // Single-series SVG line chart; tap or hover a point to read its value below the chart.
@@ -4437,11 +4453,7 @@
           }))]);
       }));
   }
-  function trainDayAdd(l){
-    var f = groupAdd(l), i = f.querySelector('input'), b = f.querySelector('button');
-    i.placeholder = 'Neuer Trainingstag (z. B. Ganzkörper)'; i.setAttribute('aria-label', 'Name des neuen Trainingstags'); b.textContent = 'Trainingstag anlegen';
-    return f;
-  }
+
   function editSheet(l){
     var i = l.items.filter(function(x){ return x.id === editId; })[0];
     if (!i){ editId = null; return null; }
@@ -4545,7 +4557,7 @@
       k.due ? h('div', {class:'duerow'}, [f.rep, f.every]) : null, k.due ? f.rot : null, k.pri ? f.pri : null, k.due ? f.sub : null,
       k.cond ? h('div', {class:'row'}, [f.zs, f.sel]) : null, k.cond ? f.zsl : null, k.cond ? f.sell : null,
       k.qty ? h('div', {class:'row'}, [f.amt, f.unit]) : null,
-      k.train ? f.rg : null, k.train ? f.vid : null, k.train ? h('div', {class:'row'}, [f.ss, f.wh]) : null, k.train ? h('div', {class:'row'}, [f.kg, f.du]) : null, k.train ? f.ps : null,
+      k.train ? f.rg : null, k.train ? f.vid : null, k.train ? f.ps : null,
       k.shop ? f.sh : null, k.shop ? f.shl : null,
       k.wish ? h('label', {class:'wishrow', for: f.wish.id}, [f.wish, h('span', {text:'Gewünscht (auf die Wunschliste)'})]) : null,
       k.qty || k.price ? h('div', {class:'row'}, [k.qty ? f.qty : null, k.price ? f.price : null]) : null, f.hint];

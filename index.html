@@ -428,7 +428,7 @@ form.add .qchip.in{border-color:var(--accent);background:var(--accent-soft);colo
 .thist b{flex:none;min-width:70px}
 .tghead{display:flex;align-items:center;gap:8px;padding:8px 10px 4px;border-top:1px solid var(--line);font-size:13px}
 .tghead b{min-width:0}
-.tghead .twhen{flex:1;color:var(--muted);font-size:11px;font-weight:700}
+.tghead .twhen{color:var(--muted);font-size:11px;font-weight:700}
 .planrow .tline{flex:none;color:var(--muted);font-size:12px;font-weight:700}
 .planrow.tdone .tok{flex:none;color:var(--ok);font-weight:800}
 .planrow.missed{opacity:.5}
@@ -451,6 +451,19 @@ button.addtop{display:block;width:100%;margin:8px 0 4px;padding:11px;border-radi
 .tin input.twh{width:72px}
 .tsets{font:800 13px "Nunito Sans",system-ui,sans-serif;color:var(--accent)}
 .hidebtn{flex:none;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:700 12px "Nunito Sans",system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.tprow{flex-wrap:nowrap!important;align-items:center}
+.tprow .tpt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:2px 0}
+.tprow .tpn{font:700 14px "Nunito Sans",system-ui,sans-serif;color:var(--ink);overflow-wrap:anywhere}
+.tprow .tline{white-space:normal}
+.tprow .attdel{flex:none;align-self:center}
+.tprow.tdone .tok{margin-right:2px}
+.tghead .tgt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.tghead .tgt b{overflow-wrap:anywhere}
+.tghead .twhen{flex:none}
+.thidden{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--line);font:700 12px "Nunito Sans",system-ui,sans-serif;color:var(--muted)}
+.tstep{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:800 16px/1 system-ui,sans-serif;cursor:pointer}
+.tstep:disabled{opacity:.4;cursor:default}
+.tsets b{min-width:30px;text-align:center;color:var(--ink);font-size:15px}
 button.finish{display:block;width:100%;margin:14px 0 8px;padding:14px;border:0;border-radius:12px;background:var(--ok);color:#fff;font:800 16px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 button.finish:disabled{background:var(--line);color:var(--muted);cursor:default}
 .lchart{padding:8px 12px;border-top:1px solid var(--line)}
