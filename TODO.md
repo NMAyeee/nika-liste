@@ -38,6 +38,8 @@
   - [x] am Handy testen
 - [x] Texte von Knöpfen und Chips einzeilig (v166)
   - [ ] am Handy prüfen
+- [x] Fix: neue Listen kamen nicht ins Google-Konto (v168/v169)
+  - [x] Handy → Tablet getestet
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
 
