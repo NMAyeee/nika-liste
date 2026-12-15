@@ -56,6 +56,8 @@
   - [x] am Handy testen
 - [x] Körperregion als Auswahl, Übung ohne Trainingstag anlegen, Zuordnung per „+ Übung …“ im Tag (v180)
   - [ ] am Handy testen
+- [x] Trainingsplan nach Tab-Beschreibung: Heute (tracken, ausblenden/dazu nur heute, Training beenden), Übungen (Foto/Video), Wochenplan (nur planen, Übung in mehreren Tagen), Verlauf mit Diagrammen (v181)
+  - [ ] am Handy testen
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
 
