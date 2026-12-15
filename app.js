@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 178;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 179;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -4266,7 +4266,7 @@
       h('button', {type:'button', class:'ghost', 'aria-label':'Nächste Woche', text:'›', onclick: function(){ trainWeek++; render(); }}),
       h('b', {text: 'KW ' + kw(days[0]) + ' · ' + fmt(days[0]) + '–' + fmt(days[6])})]);
     var planned = l.groups.some(function(g){ return (g.wd || []).length || (g.once || []).length; });
-    return [nav, planned ? null : h('p', {class:'hint', text:'Wähle bei einem Tag „+ Trainingstag“ – einmalig oder jede Woche. Die Trainingstage legst du im Reiter „Übungen“ an.'}),
+    return [nav, trainDayAdd(l), planned ? null : h('p', {class:'hint', text:'Lege oben einen Trainingstag an und wähle dann bei einem Tag „+ Trainingstag“ – einmalig oder jede Woche.'}),
       h('div', {class:'groups weekgrid'}, days.map(function(d){ return trainDay(l, d, td, fmt, false); }))];
   }
   function trainDay(l, d, td, fmt, solo){
@@ -4323,16 +4323,19 @@
     var by = {}, names = [];
     l.items.forEach(function(i){ var r = regionOf(i) || 'Ohne Körperregion'; if (!by[r]){ by[r] = []; names.push(r); } by[r].push(i); });
     names.sort(function(a, b){ var x = REGIONS.indexOf(a), y = REGIONS.indexOf(b); x = x < 0 ? (a === 'Ohne Körperregion' ? 999 : 99) : x; y = y < 0 ? (b === 'Ohne Körperregion' ? 999 : 99) : y; return x - y || a.localeCompare(b, 'de'); });
-    var ga = groupAdd(l), gi = ga.querySelector('input'), gb = ga.querySelector('button');
-    gi.placeholder = 'Neuer Trainingstag'; gi.setAttribute('aria-label', 'Name des neuen Trainingstags'); gb.textContent = 'Trainingstag anlegen';
-    return [h('p', {class:'hint', text: l.items.length ? l.items.length + (l.items.length === 1 ? ' Übung' : ' Übungen') + ' · antippen zum Ändern (auch Körperregion und Trainingstag)'
+    return [h('button', {type:'button', class:'ghost addtop', text:'+ Übung hinzufügen', onclick: function(){ openAdd(''); }}), h('p', {class:'hint', text: l.items.length ? l.items.length + (l.items.length === 1 ? ' Übung' : ' Übungen') + ' · antippen zum Ändern (auch Körperregion und Trainingstag)'
         : 'Noch keine Übungen – mit + anlegen.'})].concat(names.map(function(r){
         return h('section', {class:'exregion'}, [h('h2', null, [h('span', {text: r}), h('span', {text: String(by[r].length)})]),
           h('div', {class:'list'}, by[r].map(function(i){
             return h('button', {type:'button', class:'hcomp exrow', 'aria-label': i.n + ' ändern', onclick: function(){ editId = i.id; status = ''; render(); }},
               [i.ph ? tilePh(i.ph) : null, h('span', {class:'hn', text: i.n}), h('span', {class:'exv', text: trainLine(i)})]);
           }))]);
-      }), [ga]);
+      }));
+  }
+  function trainDayAdd(l){
+    var f = groupAdd(l), i = f.querySelector('input'), b = f.querySelector('button');
+    i.placeholder = 'Neuer Trainingstag (z. B. Tag 5 · Ganzkörper)'; i.setAttribute('aria-label', 'Name des neuen Trainingstags'); b.textContent = 'Trainingstag anlegen';
+    return f;
   }
   function editSheet(l){
     var i = l.items.filter(function(x){ return x.id === editId; })[0];
