@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 168;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 169;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -3490,7 +3490,9 @@
   }
   function subscribeUser(){
     var a = acct(); if (!a || userSub) return;
-    userSub = fb.fs.onSnapshot(fb.fs.doc(fb.db, 'users', a.uid), applyUser,
+    // With the local cache the first snapshot is fromCache; without metadata changes an unchanged server copy never
+    // reports back, userReady stays false and this device never writes its new lists into the account.
+    userSub = fb.fs.onSnapshot(fb.fs.doc(fb.db, 'users', a.uid), {includeMetadataChanges: true}, applyUser,
       function(e){ status = 'Konto nicht erreichbar (' + errText(e) + ') – später nochmal versuchen'; requestRender(); });
   }
   function applyUser(snap){
