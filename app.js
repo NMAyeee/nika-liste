@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 176;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 177;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -187,7 +187,7 @@
   function shareLink(sid){ return location.origin + location.pathname + '#join-' + sid; }
   function hide(sid){ data.hidden = (data.hidden || []).concat([sid]); }
   function itemDoc(i){ return {g: i.g, n: i.n, note: i.note || '', p: typeof i.p === 'number' ? i.p : null, d: !!i.d, o: i.o || 0, a: i.a || '', q: qty(i), due: i.due || '', dueT: i.dueT || '', zs: i.zs || '', sel: i.sel || '', rep: i.rep || '', nx: i.nx || '', m: typeof i.m === 'number' ? i.m : null, u: i.u || '', sh: i.sh || '', wish: !!i.wish, later: !!i.later, gen: !!i.gen, pri: i.pri || 0, rot: (i.rot || []).slice(0, 8), vr: i.vr || '', bid: i.bid || '', ph: i.ph ? attDoc(i.ph) : null, sub: (i.sub || []).map(function(x){ return {t: x.t, d: !!x.d}; }),
-    ss: i.ss || 0, wh: i.wh || '', kg: typeof i.kg === 'number' ? i.kg : null, ps: i.ps || 0, du: typeof i.du === 'number' ? i.du : null, sd: i.sd || 0, th: (i.th || []).slice(-30)}; }
+    rg: i.rg || '', ss: i.ss || 0, wh: i.wh || '', kg: typeof i.kg === 'number' ? i.kg : null, ps: i.ps || 0, du: typeof i.du === 'number' ? i.du : null, sd: i.sd || 0, th: (i.th || []).slice(-30)}; }
   function dueText(s, tm){
     var d = new Date(s + 'T00:00:00'), t = new Date(); t.setHours(0, 0, 0, 0);
     var n = Math.round((d - t) / 86400000);
@@ -3425,7 +3425,7 @@
     nl.groups = src.groups.map(function(g){ var id = uid('g'); map[g.id] = id; return {id: id, t: g.t}; });
     nl.items = src.items.map(function(i, ix){ return {id: uid('i'), g: map[i.g] || nl.groups[0].id, n: i.n, note: i.note || '', p: typeof i.p === 'number' ? i.p : null,
       d: false, o: ix, a: '', q: qty(i), m: i.m, u: i.u, sh: i.sh, pri: i.pri, rep: i.rep, due: i.due, dueT: i.dueT, sub: (i.sub || []).map(function(x){ return {t: x.t, d: false}; }),
-      ss: i.ss, wh: i.wh, kg: i.kg, ps: i.ps, du: i.du}; });
+      rg: i.rg, ss: i.ss, wh: i.wh, kg: i.kg, ps: i.ps, du: i.du}; });
     nl.k = src.k; nl.remember = src.remember; nl.look = src.look ? JSON.parse(JSON.stringify(src.look)) : undefined;
     if (src.catalog) nl.catalog = JSON.parse(JSON.stringify(src.catalog));
     return nl;
@@ -4315,31 +4315,26 @@
         h('div', {class:'list'}, es.map(function(e){ return trainRow(e.i, e.x); }))]);
     }))];
   }
-  // Übungen: every exercise per training day to look at and change (tap), ⠿ sorts or moves it to another day.
+  // Übungen: tiles of all exercises by body region (rg; older entries may carry the region as note), tap = change.
+  var REGIONS = ['Brust', 'Schultern', 'Rücken', 'Unterer Rücken', 'Bizeps', 'Trizeps', 'Unterarme', 'Bauch', 'Oberschenkel', 'Gesäß / Beinbeuger', 'Waden', 'Ganzkörper', 'Cardio', 'Dehnen'];
+  function tilePh(a){ var im = recImg(a); im.className = 'tph'; return im; }
+  function regionOf(i){ return i.rg || (REGIONS.indexOf(i.note) >= 0 ? i.note : ''); }
   function trainExView(l){
-    var byId = function(id){ return l.items.filter(function(x){ return x.id === id; })[0]; };
-    var drop = function(key, box, bef){
-      var i = byId(key); if (!i) return;
-      if (i.g !== box){ i.g = box; pushItem(l, i); }
-      var arr = l.items.filter(function(x){ return x.g === box; });
-      saveOrder(l, moveBefore(arr, i, bef ? byId(bef) : null).map(function(x){ return x.id; }));
-    };
+    var by = {}, names = [];
+    l.items.forEach(function(i){ var r = regionOf(i) || 'Ohne Körperregion'; if (!by[r]){ by[r] = []; names.push(r); } by[r].push(i); });
+    names.sort(function(a, b){ var x = REGIONS.indexOf(a), y = REGIONS.indexOf(b); x = x < 0 ? (a === 'Ohne Körperregion' ? 999 : 99) : x; y = y < 0 ? (b === 'Ohne Körperregion' ? 999 : 99) : y; return x - y || a.localeCompare(b, 'de'); });
+    var day = function(i){ var g = l.groups.filter(function(x){ return x.id === i.g; })[0]; return g ? g.t.split(' · ')[0] : ''; };
     var ga = groupAdd(l), gi = ga.querySelector('input'), gb = ga.querySelector('button');
     gi.placeholder = 'Neuer Trainingstag'; gi.setAttribute('aria-label', 'Name des neuen Trainingstags'); gb.textContent = 'Trainingstag anlegen';
-    return [h('p', {class:'hint', text: l.items.length ? l.items.length + (l.items.length === 1 ? ' Übung' : ' Übungen') + ' · antippen zum Ändern, ⠿ zum Sortieren oder in einen anderen Trainingstag ziehen'
-        : 'Noch keine Übungen – mit + anlegen. Die Gruppen sind die Trainingstage.'}),
-      h('div', {class:'groups'}, l.groups.map(function(g){
-        var its = l.items.filter(function(i){ return i.g === g.id; });
-        return h('section', null, [h('h2', null, [h('span', {text: g.t}), h('span', {class:'gright'}, [
-            h('span', {text: ((g.wd || []).length ? g.wd.map(function(x){ return WD[x]; }).join(' ') + ' · ' : '') + its.length}),
-            h('button', {type:'button', class:'gadd', 'aria-label':'Übung zu ' + g.t + ' hinzufügen', text:'+', onclick: function(){ openAdd(g.id); }})])]),
-          h('div', {class:'list', 'data-sbox':'tex', 'data-box': g.id}, its.length ? its.map(function(i){
-            var t = [trainLine(i), i.ps ? 'Pause ' + secText(i.ps) : ''].filter(Boolean).join(' · ');
-            return h('div', {class:'planrow texrow', 'data-sort':'tex', 'data-key': i.id}, [sortGrip('tex', drop), i.ph ? thumb(i.ph) : null,
-              h('button', {type:'button', class:'rcbtn', onclick: function(){ editId = i.id; status = ''; render(); }}, [h('span', {text: i.n}), t ? h('small', {class:'tline', text: t}) : null]),
-              h('button', {type:'button', class:'attdel', 'aria-label': i.n + ' löschen', text:'×', onclick: function(){ dropItems(l, [i], '„' + i.n + '“ gelöscht'); }})]);
-          }) : [h('p', {class:'hint tempty', text:'Noch keine Übungen – mit + anlegen.'})])]);
-      })), ga];
+    return [h('p', {class:'hint', text: l.items.length ? l.items.length + (l.items.length === 1 ? ' Übung' : ' Übungen') + ' · antippen zum Ändern (auch Körperregion und Trainingstag)'
+        : 'Noch keine Übungen – mit + anlegen.'})].concat(names.map(function(r){
+        return h('section', {class:'exregion'}, [h('h2', null, [h('span', {text: r}), h('span', {text: String(by[r].length)})]),
+          h('div', {class:'tiles'}, by[r].map(function(i){
+            return h('button', {type:'button', class:'tile extile', 'aria-label': i.n + ' ändern', onclick: function(){ editId = i.id; status = ''; render(); }},
+              [i.ph ? tilePh(i.ph) : h('span', {class:'tl', 'aria-hidden':'true', text: i.n.charAt(0).toUpperCase()}), h('span', {class:'tn', text: i.n}),
+               trainLine(i) ? h('span', {class:'ts', text: trainLine(i)}) : null, day(i) ? h('span', {class:'tq', text: day(i)}) : null]);
+          }))]);
+      }), [ga]);
   }
   function editSheet(l){
     var i = l.items.filter(function(x){ return x.id === editId; })[0];
@@ -4391,6 +4386,8 @@
         return h('option', {value: String(o[0]), text: o[1], selected: (i ? i.pri || 0 : 0) === o[0]}); })),
       rot: h('input', {id: prefix + '-rot', 'aria-label':'Abwechselnd zuständig', placeholder:'Abwechselnd (optional): Nico, Max', maxlength:'120', list: prefix + '-people', autocomplete:'off',
         value: i && i.rot && i.rot.length ? i.rot.join(', ') : null}),
+      rg: h('input', {id: prefix + '-rg', 'aria-label':'Körperregion', placeholder:'Körperregion (z. B. Brust)', maxlength:'30', list: prefix + '-rgl', autocomplete:'off', value: i ? regionOf(i) || null : null}),
+      rgl: h('datalist', {id: prefix + '-rgl'}, REGIONS.map(function(n){ return h('option', {value: n}); })),
       ss: h('input', {id: prefix + '-ss', 'aria-label':'Sätze', type:'number', inputmode:'numeric', min:'1', step:'1', placeholder:'Sätze', value: i && i.ss ? String(i.ss) : null}),
       wh: h('input', {id: prefix + '-wh', 'aria-label':'Wiederholungen', placeholder:'Wdh. (z. B. 10 oder 8–12)', maxlength:'12', value: i ? i.wh || '' : null}),
       kg: h('input', {id: prefix + '-kg', 'aria-label':'Gewicht in kg', type:'number', inputmode:'decimal', min:'0', step:'any', placeholder:'Gewicht kg', value: i && typeof i.kg === 'number' ? String(i.kg) : null}),
@@ -4441,7 +4438,7 @@
       k.due ? h('div', {class:'duerow'}, [f.rep, f.every]) : null, k.due ? f.rot : null, k.pri ? f.pri : null, k.due ? f.sub : null,
       k.cond ? h('div', {class:'row'}, [f.zs, f.sel]) : null, k.cond ? f.zsl : null, k.cond ? f.sell : null,
       k.qty ? h('div', {class:'row'}, [f.amt, f.unit]) : null,
-      k.train ? h('div', {class:'row'}, [f.ss, f.wh]) : null, k.train ? h('div', {class:'row'}, [f.kg, f.du]) : null, k.train ? f.ps : null,
+      k.train ? f.rg : null, k.train ? f.rgl : null, k.train ? h('div', {class:'row'}, [f.ss, f.wh]) : null, k.train ? h('div', {class:'row'}, [f.kg, f.du]) : null, k.train ? f.ps : null,
       k.shop ? f.sh : null, k.shop ? f.shl : null,
       k.wish ? h('label', {class:'wishrow', for: f.wish.id}, [f.wish, h('span', {text:'Gewünscht (auf die Wunschliste)'})]) : null,
       k.qty || k.price ? h('div', {class:'row'}, [k.qty ? f.qty : null, k.price ? f.price : null]) : null, f.hint];
@@ -4457,7 +4454,7 @@
       sh: f.sh.value.trim(), wish: f.wish.checked, pri: parseInt(f.pri.value, 10) || 0,
       rot: f.rep.value ? f.rot.value.split(',').map(function(t){ return normName(l, t.trim()).slice(0, 30); }).filter(Boolean) : [],
       m: parseFloat(f.amt.value) > 0 ? parseFloat(f.amt.value) : null, u: parseFloat(f.amt.value) > 0 ? f.unit.value : '',
-      ss: parseInt(f.ss.value, 10) > 0 ? parseInt(f.ss.value, 10) : 0, wh: f.wh.value.trim(), kg: f.kg.value !== '' && parseFloat(f.kg.value) >= 0 ? parseFloat(f.kg.value) : null,
+      rg: f.rg.value.trim().slice(0, 30), ss: parseInt(f.ss.value, 10) > 0 ? parseInt(f.ss.value, 10) : 0, wh: f.wh.value.trim(), kg: f.kg.value !== '' && parseFloat(f.kg.value) >= 0 ? parseFloat(f.kg.value) : null,
       du: parseFloat(f.du.value) > 0 ? parseFloat(f.du.value) : null, ps: parseInt(f.ps.value, 10) || 0,
       sub: f.sub.value.split('\n').map(function(t){ return t.trim().slice(0, 120); }).filter(Boolean)};
   }
@@ -4529,6 +4526,7 @@
       e.preventDefault();
       var v = read(l, f); if (!v) return; fixRep(v);
       i.n = v.n; i.note = v.note; i.p = v.p; i.g = v.g; i.a = v.a; i.q = v.q; i.due = v.due; i.dueT = v.dueT; i.zs = v.zs; i.sel = v.sel; i.rep = v.rep; i.sub = mergeSubs(i.sub, v.sub); i.m = v.m; i.u = v.u; i.sh = v.sh; i.wish = v.wish; i.pri = v.pri; i.rot = v.rot; if (v.rot.length && !v.a) i.a = v.rot[0];
+      if (kind(l).train){ if (v.rg && i.note === v.rg) i.note = ''; i.rg = v.rg; }
       i.ss = v.ss; i.wh = v.wh; i.kg = v.kg; i.du = v.du; i.ps = v.ps; if (i.sd > i.ss) i.sd = i.ss;
       pushItem(l, i); remember(l, v, true); openId = null; editId = null; changed();
     }}, formBody(f, l).concat([
@@ -4572,7 +4570,7 @@
         if (v.sub.length) ex.sub = mergeSubs(ex.sub, (ex.sub || []).map(function(x){ return x.t; }).concat(v.sub.filter(function(t){ return !(ex.sub || []).some(function(x){ return x.t === t; }); })));
         pushItem(l, ex); v.g = ex.g; msg = '„' + ex.n + '“: jetzt ' + ex.q + ' Stück';
       } else {
-        var ni = {id: uid('i'), g:v.g, n:v.n, note:v.note, p:v.p, d:false, o: Date.now(), a: v.a, q: v.q, due: v.due, dueT: v.dueT, zs: v.zs, sel: v.sel, rep: v.rep, sub: mergeSubs([], v.sub), m: v.m, u: v.u, sh: v.sh, wish: v.wish, pri: v.pri, rot: v.rot, ss: v.ss, wh: v.wh, kg: v.kg, du: v.du, ps: v.ps};
+        var ni = {id: uid('i'), g:v.g, n:v.n, note:v.note, p:v.p, d:false, o: Date.now(), a: v.a, q: v.q, due: v.due, dueT: v.dueT, zs: v.zs, sel: v.sel, rep: v.rep, sub: mergeSubs([], v.sub), m: v.m, u: v.u, sh: v.sh, wish: v.wish, pri: v.pri, rot: v.rot, rg: v.rg, ss: v.ss, wh: v.wh, kg: v.kg, du: v.du, ps: v.ps};
         l.items.push(ni); pushItem(l, ni); logAct(l, 'add', [ni.n]); msg = '„' + v.n + '“ hinzugefügt';
       }
       remember(l, v);
