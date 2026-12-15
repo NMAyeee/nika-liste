@@ -50,7 +50,7 @@
   - [ ] am Handy testen
 - [x] Liste aus Backup laden behält die Listenart und kommt ins Konto (v176)
 - [ ] Test-Trainingsplan (4 Tage, 35 Übungen) über Backup laden und testen
-- [x] Übungen als Kacheln nach Körperregion, Feld Körperregion (v177)
+- [x] Übungen als kompakte Liste nach Körperregion, Feld Körperregion (v177/v178)
   - [ ] am Handy testen
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy

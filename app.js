@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 177;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 178;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -4315,7 +4315,7 @@
         h('div', {class:'list'}, es.map(function(e){ return trainRow(e.i, e.x); }))]);
     }))];
   }
-  // Übungen: tiles of all exercises by body region (rg; older entries may carry the region as note), tap = change.
+  // Übungen: compact list of all exercises by body region (rg; older entries may carry the region as note), tap = change.
   var REGIONS = ['Brust', 'Schultern', 'Rücken', 'Unterer Rücken', 'Bizeps', 'Trizeps', 'Unterarme', 'Bauch', 'Oberschenkel', 'Gesäß / Beinbeuger', 'Waden', 'Ganzkörper', 'Cardio', 'Dehnen'];
   function tilePh(a){ var im = recImg(a); im.className = 'tph'; return im; }
   function regionOf(i){ return i.rg || (REGIONS.indexOf(i.note) >= 0 ? i.note : ''); }
@@ -4323,16 +4323,14 @@
     var by = {}, names = [];
     l.items.forEach(function(i){ var r = regionOf(i) || 'Ohne Körperregion'; if (!by[r]){ by[r] = []; names.push(r); } by[r].push(i); });
     names.sort(function(a, b){ var x = REGIONS.indexOf(a), y = REGIONS.indexOf(b); x = x < 0 ? (a === 'Ohne Körperregion' ? 999 : 99) : x; y = y < 0 ? (b === 'Ohne Körperregion' ? 999 : 99) : y; return x - y || a.localeCompare(b, 'de'); });
-    var day = function(i){ var g = l.groups.filter(function(x){ return x.id === i.g; })[0]; return g ? g.t.split(' · ')[0] : ''; };
     var ga = groupAdd(l), gi = ga.querySelector('input'), gb = ga.querySelector('button');
     gi.placeholder = 'Neuer Trainingstag'; gi.setAttribute('aria-label', 'Name des neuen Trainingstags'); gb.textContent = 'Trainingstag anlegen';
     return [h('p', {class:'hint', text: l.items.length ? l.items.length + (l.items.length === 1 ? ' Übung' : ' Übungen') + ' · antippen zum Ändern (auch Körperregion und Trainingstag)'
         : 'Noch keine Übungen – mit + anlegen.'})].concat(names.map(function(r){
         return h('section', {class:'exregion'}, [h('h2', null, [h('span', {text: r}), h('span', {text: String(by[r].length)})]),
-          h('div', {class:'tiles'}, by[r].map(function(i){
-            return h('button', {type:'button', class:'tile extile', 'aria-label': i.n + ' ändern', onclick: function(){ editId = i.id; status = ''; render(); }},
-              [i.ph ? tilePh(i.ph) : h('span', {class:'tl', 'aria-hidden':'true', text: i.n.charAt(0).toUpperCase()}), h('span', {class:'tn', text: i.n}),
-               trainLine(i) ? h('span', {class:'ts', text: trainLine(i)}) : null, day(i) ? h('span', {class:'tq', text: day(i)}) : null]);
+          h('div', {class:'list'}, by[r].map(function(i){
+            return h('button', {type:'button', class:'hcomp exrow', 'aria-label': i.n + ' ändern', onclick: function(){ editId = i.id; status = ''; render(); }},
+              [i.ph ? tilePh(i.ph) : null, h('span', {class:'hn', text: i.n}), h('span', {class:'exv', text: trainLine(i)})]);
           }))]);
       }), [ga]);
   }
