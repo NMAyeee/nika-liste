@@ -464,6 +464,16 @@ button.addtop{display:block;width:100%;margin:8px 0 4px;padding:11px;border-radi
 .tstep{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:800 16px/1 system-ui,sans-serif;cursor:pointer}
 .tstep:disabled{opacity:.4;cursor:default}
 .tsets b{min-width:30px;text-align:center;color:var(--ink);font-size:15px}
+.tmedia{flex:none;display:inline-flex;gap:6px;align-items:center}
+.tfields{flex-direction:column;align-items:stretch;gap:6px}
+.tset{display:flex;align-items:center;gap:6px;font:700 12px "Nunito Sans",system-ui,sans-serif;color:var(--muted)}
+.tset .tsn{flex:none;width:18px;text-align:right;color:var(--ink)}
+.tset input{width:64px;font:700 15px "Nunito Sans",system-ui,sans-serif;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.tset .tsok{flex:none;width:36px;height:34px;margin-left:auto;border-radius:8px;border:1.5px solid var(--ok);background:var(--surface);color:var(--ok);font:800 16px/1 system-ui,sans-serif;cursor:pointer}
+.tset .tsok[aria-pressed="true"]{background:var(--ok);color:#fff}
+.tset.done input{opacity:.6}
+button.taddset{align-self:flex-start;padding:6px 12px;border-radius:999px;font:800 12px "Nunito Sans",system-ui,sans-serif}
+.clab{fill:var(--ink);font:700 10px "Nunito Sans",system-ui,sans-serif}
 button.finish{display:block;width:100%;margin:14px 0 8px;padding:14px;border:0;border-radius:12px;background:var(--ok);color:#fff;font:800 16px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 button.finish:disabled{background:var(--line);color:var(--muted);cursor:default}
 .lchart{padding:8px 12px;border-top:1px solid var(--line)}
