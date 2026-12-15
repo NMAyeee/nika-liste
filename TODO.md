@@ -53,6 +53,8 @@
 - [x] Übungen als kompakte Liste nach Körperregion, Feld Körperregion (v177/v178)
   - [x] am Handy testen
 - [x] „+ Übung hinzufügen“ oben in Übungen, „Trainingstag anlegen“ im Wochenplan (v179)
+  - [x] am Handy testen
+- [x] Körperregion als Auswahl, Übung ohne Trainingstag anlegen, Zuordnung per „+ Übung …“ im Tag (v180)
   - [ ] am Handy testen
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy

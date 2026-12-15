@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 179;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 180;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -4284,8 +4284,10 @@
         h('button', {type:'button', class:'attdel', 'aria-label': g.t + (w ? ' nicht mehr jeden ' + WD[wd] : ' an diesem Tag entfernen'), title: w ? 'Nicht mehr an diesem Wochentag' : 'Nur an diesem Tag entfernen', text:'×',
           onclick: function(){ if (once(g)) setOnce(l, g, iso, false); else setWd(l, g, wd, false); }})]));
       if (now) its.forEach(function(i){ body.push(row(l, i)); });
-      else if (!(past && log.length)) its.forEach(function(i){ var r = trainRow(i, i); if (past) r.classList.add('missed'); body.push(r); });
-      if (!its.length) body.push(h('p', {class:'hint tempty', text:'Noch keine Übungen – im Reiter „Übungen“ anlegen.'}));
+      else if (!(past && log.length)) its.forEach(function(i){ var r = trainRow(i, i); if (past) r.classList.add('missed');
+        else r.appendChild(h('button', {type:'button', class:'attdel', 'aria-label': i.n + ' aus ' + g.t + ' nehmen', title:'Aus diesem Trainingstag nehmen', text:'×', onclick: function(){ i.g = ''; pushItem(l, i); changed(); }}));
+        body.push(r); });
+      if (!past) body.push(exPick(l, g));
     });
     if (!gs.length && !log.length) body.push(h('div', {class:'dayinfo', text: solo ? 'Heute ist Ruhetag – oder unten einen Trainingstag wählen.' : 'Ruhetag'}));
     var free = l.groups.filter(function(g){ return gs.indexOf(g) < 0; });
@@ -4331,6 +4333,17 @@
               [i.ph ? tilePh(i.ph) : null, h('span', {class:'hn', text: i.n}), h('span', {class:'exv', text: trainLine(i)})]);
           }))]);
       }));
+  }
+  // Adds an exercise to a training day (an exercise belongs to one day; picking it moves it here).
+  function exPick(l, g){
+    var rest = l.items.filter(function(i){ return i.g !== g.id; }), by = {};
+    if (!rest.length) return l.items.length ? null : h('p', {class:'hint tempty', text:'Noch keine Übungen – im Reiter „Übungen“ anlegen.'});
+    rest.forEach(function(i){ var r = regionOf(i) || 'Ohne Körperregion'; (by[r] = by[r] || []).push(i); });
+    return h('div', {class:'planrow'}, [h('select', {class:'catsel', 'aria-label':'Übung zu ' + g.t + ' hinzufügen', onchange: function(e){
+      var i = l.items.filter(function(x){ return x.id === e.target.value; })[0]; if (!i) return;
+      i.g = g.id; pushItem(l, i); changed('„' + i.n + '“ in ' + g.t); }},
+      [h('option', {value:'', text:'+ Übung …'})].concat(REGIONS.concat(Object.keys(by).filter(function(r){ return REGIONS.indexOf(r) < 0; })).filter(function(r){ return by[r]; }).map(function(r){
+        return h('optgroup', {label: r}, by[r].map(function(i){ return h('option', {value: i.id, text: i.n + (i.g ? ' (' + ((l.groups.filter(function(x){ return x.id === i.g; })[0] || {}).t || '') + ')' : '')}); })); })))]);
   }
   function trainDayAdd(l){
     var f = groupAdd(l), i = f.querySelector('input'), b = f.querySelector('button');
@@ -4387,8 +4400,8 @@
         return h('option', {value: String(o[0]), text: o[1], selected: (i ? i.pri || 0 : 0) === o[0]}); })),
       rot: h('input', {id: prefix + '-rot', 'aria-label':'Abwechselnd zuständig', placeholder:'Abwechselnd (optional): Nico, Max', maxlength:'120', list: prefix + '-people', autocomplete:'off',
         value: i && i.rot && i.rot.length ? i.rot.join(', ') : null}),
-      rg: h('input', {id: prefix + '-rg', 'aria-label':'Körperregion', placeholder:'Körperregion (z. B. Brust)', maxlength:'30', list: prefix + '-rgl', autocomplete:'off', value: i ? regionOf(i) || null : null}),
-      rgl: h('datalist', {id: prefix + '-rgl'}, REGIONS.map(function(n){ return h('option', {value: n}); })),
+      rg: h('select', {id: prefix + '-rg', 'aria-label':'Körperregion'}, [h('option', {value:'', text:'Körperregion wählen'})].concat(REGIONS.concat(i && regionOf(i) && REGIONS.indexOf(regionOf(i)) < 0 ? [regionOf(i)] : []).map(function(n){
+        return h('option', {value: n, text: n, selected: !!i && regionOf(i) === n}); }))),
       ss: h('input', {id: prefix + '-ss', 'aria-label':'Sätze', type:'number', inputmode:'numeric', min:'1', step:'1', placeholder:'Sätze', value: i && i.ss ? String(i.ss) : null}),
       wh: h('input', {id: prefix + '-wh', 'aria-label':'Wiederholungen', placeholder:'Wdh. (z. B. 10 oder 8–12)', maxlength:'12', value: i ? i.wh || '' : null}),
       kg: h('input', {id: prefix + '-kg', 'aria-label':'Gewicht in kg', type:'number', inputmode:'decimal', min:'0', step:'any', placeholder:'Gewicht kg', value: i && typeof i.kg === 'number' ? String(i.kg) : null}),
@@ -4434,20 +4447,20 @@
   // Hidden fields stay out of the DOM but keep their values, so switching the category loses nothing.
   function formBody(f, l){
     var k = kind(l);
-    return [f.name, f.known, f.quick, f.note, h('div', {class:'row'}, [f.grp, k.who ? f.who : null]), f.people,
+    return [f.name, f.known, f.quick, f.note, k.train ? null : h('div', {class:'row'}, [f.grp, k.who ? f.who : null]), f.people,
       k.due ? h('div', {class:'duerow three'}, [h('label', {class:'duelabel', for: f.due.id}, [f.dueLbl, f.due]), f.dueT, f.dueClr]) : null,
       k.due ? h('div', {class:'duerow'}, [f.rep, f.every]) : null, k.due ? f.rot : null, k.pri ? f.pri : null, k.due ? f.sub : null,
       k.cond ? h('div', {class:'row'}, [f.zs, f.sel]) : null, k.cond ? f.zsl : null, k.cond ? f.sell : null,
       k.qty ? h('div', {class:'row'}, [f.amt, f.unit]) : null,
-      k.train ? f.rg : null, k.train ? f.rgl : null, k.train ? h('div', {class:'row'}, [f.ss, f.wh]) : null, k.train ? h('div', {class:'row'}, [f.kg, f.du]) : null, k.train ? f.ps : null,
+      k.train ? f.rg : null, k.train ? h('div', {class:'row'}, [f.ss, f.wh]) : null, k.train ? h('div', {class:'row'}, [f.kg, f.du]) : null, k.train ? f.ps : null,
       k.shop ? f.sh : null, k.shop ? f.shl : null,
       k.wish ? h('label', {class:'wishrow', for: f.wish.id}, [f.wish, h('span', {text:'Gewünscht (auf die Wunschliste)'})]) : null,
       k.qty || k.price ? h('div', {class:'row'}, [k.qty ? f.qty : null, k.price ? f.price : null]) : null, f.hint];
   }
   function read(l, f){
-    var n = f.name.value.trim(), p = parseFloat(f.price.value), g = f.grp.value;
+    var n = f.name.value.trim(), p = parseFloat(f.price.value), g = kind(l).train ? '' : f.grp.value;
     if (!n) return null;
-    if (!g){ g = uid('g'); l.groups.push({id: g, t: 'Allgemein'}); push(l, {groups: groupsDoc(l)}); }
+    if (!g && !kind(l).train){ g = uid('g'); l.groups.push({id: g, t: 'Allgemein'}); push(l, {groups: groupsDoc(l)}); }
     var a = f.who.value.trim(), known = personNames(l).filter(function(x){ return x.toLowerCase() === a.toLowerCase(); })[0];
     var q = parseInt(f.qty.value, 10);
     return {n:n, note:f.note.value.trim(), p: isNaN(p) ? null : p, g:g, a: known || a, q: q > 1 ? q : 1, due: f.due.value || '', dueT: f.due.value ? f.dueT.value || '' : '', zs: f.zs.value.trim(), sel: f.sel.value.trim(),
@@ -4526,7 +4539,7 @@
     return h('form', {class:'add' + (editId ? ' insheet' : ' edit'), onsubmit: function(e){
       e.preventDefault();
       var v = read(l, f); if (!v) return; fixRep(v);
-      i.n = v.n; i.note = v.note; i.p = v.p; i.g = v.g; i.a = v.a; i.q = v.q; i.due = v.due; i.dueT = v.dueT; i.zs = v.zs; i.sel = v.sel; i.rep = v.rep; i.sub = mergeSubs(i.sub, v.sub); i.m = v.m; i.u = v.u; i.sh = v.sh; i.wish = v.wish; i.pri = v.pri; i.rot = v.rot; if (v.rot.length && !v.a) i.a = v.rot[0];
+      i.n = v.n; i.note = v.note; i.p = v.p; if (!kind(l).train) i.g = v.g; i.a = v.a; i.q = v.q; i.due = v.due; i.dueT = v.dueT; i.zs = v.zs; i.sel = v.sel; i.rep = v.rep; i.sub = mergeSubs(i.sub, v.sub); i.m = v.m; i.u = v.u; i.sh = v.sh; i.wish = v.wish; i.pri = v.pri; i.rot = v.rot; if (v.rot.length && !v.a) i.a = v.rot[0];
       if (kind(l).train){ if (v.rg && i.note === v.rg) i.note = ''; i.rg = v.rg; }
       i.ss = v.ss; i.wh = v.wh; i.kg = v.kg; i.du = v.du; i.ps = v.ps; if (i.sd > i.ss) i.sd = i.ss;
       pushItem(l, i); remember(l, v, true); openId = null; editId = null; changed();
