@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 172;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 173;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -3128,7 +3128,7 @@
   function render(){
     guardHistory();
     applyLook();
-    var root = $('root'), l = cur(), k = kind(l), f = (filter === 'wish' && !k.wish) || (filter === 'today' && !k.due) ? 'all' : filter, td = today(), tv = !mode && k.train && trainTab(l) !== 'ex';
+    var root = $('root'), l = cur(), k = kind(l), f = (filter === 'wish' && !k.wish) || (filter === 'today' && !k.due) ? 'all' : filter, td = today(), tv = !mode && k.train;
     // "Später kaufen" entries are kept out of the list, the count and the budget (shown in their own section).
     var items = !mode && k.shop ? l.items.filter(function(i){ return !i.later; }) : l.items, open1 = items.filter(function(i){ return !i.bid; }), done = open1.filter(function(i){ return i.d; }).length;
     var byCat = k.shop && rem(l) && lsGet(KEY + ':bycat:' + l.id) === '1';
@@ -3176,7 +3176,7 @@
             var d = e.dataTransfer.getData('text/plain').slice(5).split('#');
             if (e.dataTransfer.getData('text/plain').slice(0, 5) === 'home:' && (l.catalog || {})[d[0]]) homeDrop.fn(d[0], d[1] === 'p'); } : null});
       })) : null,
-      !mode && k.train ? h('div', {class:'tabs scope', role:'tablist', 'aria-label':'Ansicht'}, [['', 'Woche'], ['ex', 'Übungen'], ['hist', 'Verlauf']].map(function(x){
+      !mode && k.train ? h('div', {class:'tabs scope', role:'tablist', 'aria-label':'Ansicht'}, [['ex', 'Übungen'], ['week', 'Wochenplan'], ['hist', 'Verlauf']].map(function(x){
         return h('button', {type:'button', class:'tab', role:'tab', 'aria-selected': String(trainTab(l) === x[0]), text: x[1], onclick: function(){ lsSet(KEY + ':tt:' + l.id, x[0]); render(); }}); })) : null,
       // Zuhause and the training week / history show neither the progress nor the receipts.
       (!mode && homeOn(l)) || tv ? null : cnt, (!mode && homeOn(l)) || tv ? null : bar, (!mode && !homeOn(l) && !tv) || mode === 'items' ? h('div', {class:'meta'}, [chips, budget]) : null,
@@ -3210,7 +3210,7 @@
     if (mode === 'look') root.appendChild(lookSettings());
 
     if (mode || !homeOn(l) || recOn(l) || planOn(l)) homeFreeze = null;
-    if (tv) (trainTab(l) === 'hist' ? trainHistView(l) : trainWeekView(l)).forEach(function(x){ if (x) root.appendChild(x); });
+    if (tv) (trainTab(l) === 'hist' ? trainHistView(l) : trainTab(l) === 'week' ? trainWeekView(l) : trainExView(l)).forEach(function(x){ if (x) root.appendChild(x); });
     else if (!mode && homeOn(l)) (recOn(l) ? recipeView(l) : planOn(l) ? planView(l) : homeList(l)).forEach(function(x){ if (x) root.appendChild(x); });
     // Groups sit in their own container: 2–3 columns on wide screens (CSS), one column on the phone.
     else if (mode !== 'list' && mode !== 'backup' && mode !== 'look' && mode !== 'konto'){
@@ -4242,10 +4242,10 @@
     return h('div', {class:'thist'}, [h('h4', {text:'Verlauf'})].concat(th.map(function(x){
       return h('div', null, [h('b', {text: shortDay(x.t) + x.t.slice(2, 4)}), h('span', {text: trainLine(x) || 'erledigt'})]); })));
   }
-  // Tabs of a training plan: '' = Woche (weekday cards like the Wochenplan), 'ex' = Übungen (the list), 'hist' = Verlauf.
+  // Tabs of a training plan: 'ex' = Übungen, 'week' = Wochenplan (weekday cards), 'hist' = Verlauf.
   // A training day (group) repeats on its weekdays g.wd (1 = Mo … 7 = So) or comes once on the dates g.once (YYYY-MM-DD).
   var trainWeek = 0;
-  function trainTab(l){ return kind(l).train ? lsGet(KEY + ':tt:' + l.id) || '' : 'ex'; }
+  function trainTab(l){ return lsGet(KEY + ':tt:' + l.id) || 'ex'; }
   function isoDay(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   var WD = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
   function setWd(l, g, wd, on){
@@ -4302,13 +4302,39 @@
     var by = {};
     l.items.forEach(function(i){ (i.th || []).forEach(function(x){ (by[x.t] = by[x.t] || []).push({i: i, x: x}); }); });
     var ds = Object.keys(by).sort().reverse();
-    if (!ds.length) return [h('p', {class:'hint', text:'Noch kein Training gespeichert. Im Reiter „Woche“ nach dem Training „✓ Fertig“ tippen.'})];
+    if (!ds.length) return [h('p', {class:'hint', text:'Noch kein Training gespeichert. Im Reiter „Wochenplan“ nach dem Training „✓ Fertig“ tippen.'})];
     return [h('div', {class:'groups'}, ds.map(function(t){
       var d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)), es = by[t];
       var gn = l.groups.filter(function(g){ return es.some(function(e){ return e.i.g === g.id; }); }).map(function(g){ return g.t; }).join(', ');
       return h('section', null, [h('h2', null, [h('span', {text: d.toLocaleDateString('de-AT', {weekday:'short', day:'numeric', month:'numeric', year:'numeric'})}), h('span', {text: gn})]),
         h('div', {class:'list'}, es.map(function(e){ return trainRow(e.i, e.x); }))]);
     }))];
+  }
+  // Übungen: every exercise per training day to look at and change (tap), ⠿ sorts or moves it to another day.
+  function trainExView(l){
+    var byId = function(id){ return l.items.filter(function(x){ return x.id === id; })[0]; };
+    var drop = function(key, box, bef){
+      var i = byId(key); if (!i) return;
+      if (i.g !== box){ i.g = box; pushItem(l, i); }
+      var arr = l.items.filter(function(x){ return x.g === box; });
+      saveOrder(l, moveBefore(arr, i, bef ? byId(bef) : null).map(function(x){ return x.id; }));
+    };
+    var ga = groupAdd(l), gi = ga.querySelector('input'), gb = ga.querySelector('button');
+    gi.placeholder = 'Neuer Trainingstag'; gi.setAttribute('aria-label', 'Name des neuen Trainingstags'); gb.textContent = 'Trainingstag anlegen';
+    return [h('p', {class:'hint', text: l.items.length ? l.items.length + (l.items.length === 1 ? ' Übung' : ' Übungen') + ' · antippen zum Ändern, ⠿ zum Sortieren oder in einen anderen Trainingstag ziehen'
+        : 'Noch keine Übungen – mit + anlegen. Die Gruppen sind die Trainingstage.'}),
+      h('div', {class:'groups'}, l.groups.map(function(g){
+        var its = l.items.filter(function(i){ return i.g === g.id; });
+        return h('section', null, [h('h2', null, [h('span', {text: g.t}), h('span', {class:'gright'}, [
+            h('span', {text: ((g.wd || []).length ? g.wd.map(function(x){ return WD[x]; }).join(' ') + ' · ' : '') + its.length}),
+            h('button', {type:'button', class:'gadd', 'aria-label':'Übung zu ' + g.t + ' hinzufügen', text:'+', onclick: function(){ openAdd(g.id); }})])]),
+          h('div', {class:'list', 'data-sbox':'tex', 'data-box': g.id}, its.length ? its.map(function(i){
+            var t = [trainLine(i), i.ps ? 'Pause ' + secText(i.ps) : ''].filter(Boolean).join(' · ');
+            return h('div', {class:'planrow texrow', 'data-sort':'tex', 'data-key': i.id}, [sortGrip('tex', drop), i.ph ? thumb(i.ph) : null,
+              h('button', {type:'button', class:'rcbtn', onclick: function(){ editId = i.id; status = ''; render(); }}, [h('span', {text: i.n}), t ? h('small', {class:'tline', text: t}) : null]),
+              h('button', {type:'button', class:'attdel', 'aria-label': i.n + ' löschen', text:'×', onclick: function(){ dropItems(l, [i], '„' + i.n + '“ gelöscht'); }})]);
+          }) : [h('p', {class:'hint tempty', text:'Noch keine Übungen – mit + anlegen.'})])]);
+      })), ga];
   }
   function editSheet(l){
     var i = l.items.filter(function(x){ return x.id === editId; })[0];

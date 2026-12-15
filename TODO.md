@@ -46,6 +46,8 @@
   - [x] am Handy testen
 - [x] +-Fenster öffnet am Handy ohne Tastatur (v172)
   - [x] am Handy testen
+- [x] Trainingsplan: Reiter Übungen – Wochenplan – Verlauf, Übungen-Ansicht zum Ansehen/Ändern/Sortieren (v173)
+  - [ ] am Handy testen
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
 
