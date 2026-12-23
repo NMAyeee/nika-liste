@@ -520,18 +520,23 @@
     }).catch(function(){ return file; });
   }
 
-  function addFile(l, g, file){
-    if (!file) return;
-    status = 'Anhang wird gespeichert …'; render();
+  // Scale, store in IndexedDB, upload for shared lists, then done(a) puts the attachment where it belongs.
+  // what = 'Foto' or 'Anhang' (status texts; a photo without type is taken as JPEG).
+  function storeFile(l, file, name, what, done){
+    status = what + ' wird gespeichert …'; render();
     prepare(file).then(function(blob){
       if (blob.size > MAX_FILE) throw {code: 'größer als 5 MB'};
-      var a = {id: randomId(24), kind: 'file', name: file.name || 'Anhang', type: blob.type || file.type || 'application/octet-stream', size: blob.size};
-      return idbPut(a.id, blob).then(function(){ return l.shared ? uploadFile(a) : null; }).then(function(){
-        g.att = (g.att || []).concat([a]);
-        push(l, {groups: groupsDoc(l)});
-        changed('Anhang hinzugefügt');
-      });
-    }).catch(function(e){ status = 'Anhang nicht gespeichert (' + aiErr(e) + ').'; render(); });
+      var a = {id: randomId(24), kind: 'file', name: name, type: blob.type || (what === 'Foto' ? 'image/jpeg' : file.type || 'application/octet-stream'), size: blob.size};
+      return idbPut(a.id, blob).then(function(){ return l.shared ? uploadFile(a) : null; }).then(function(){ done(a); });
+    }).catch(function(e){ status = what + ' nicht gespeichert (' + aiErr(e) + ').'; render(); });
+  }
+  function addFile(l, g, file){
+    if (!file) return;
+    storeFile(l, file, file.name || 'Anhang', 'Anhang', function(a){
+      g.att = (g.att || []).concat([a]);
+      push(l, {groups: groupsDoc(l)});
+      changed('Anhang hinzugefügt');
+    });
   }
 
   function addLink(l, g, url, name){
@@ -1516,14 +1521,19 @@
     r.onend = function(){ if (aiAdd && aiAdd.listening){ aiAdd.listening = false; render(); } };
     try { r.start(); } catch(err){ aiAdd.listening = false; render(); }
   }
-  function aiFromUrl(l, url){
-    aiAdd = {busy: true}; render();
-    aiChain(function(b, name){ return b.ai.getGenerativeModel(b.inst, {model: name, tools: [{urlContext: {}}]}); }).then(function(m){
-      return m.generateContent('Lies die Seite ' + url + ' und gib nur die Zutaten bzw. die Artikel als einfache Liste zurück, ' +
-        'eine Zeile pro Artikel mit Menge (z. B. „500 g Mehl“). Ohne Einleitung, ohne Zubereitung.');
+  // A web page as plain text via the URL-context tool (no schema possible with it); ask = what to return.
+  function readUrl(url, ask){
+    return aiChain(function(b, name){ return b.ai.getGenerativeModel(b.inst, {model: name, tools: [{urlContext: {}}]}); }).then(function(m){
+      return m.generateContent('Lies die Seite ' + url + ' und gib ' + ask + ' zurück, eine Zeile pro Artikel mit Menge (z. B. „500 g Mehl“). Ohne Einleitung, ohne Zubereitung.');
     }).then(function(res){
       var t = (res.response.text() || '').trim();
       if (!t) throw {message: 'Seite nicht lesbar'};
+      return t;
+    });
+  }
+  function aiFromUrl(l, url){
+    aiAdd = {busy: true}; render();
+    readUrl(url, 'nur die Zutaten bzw. die Artikel als einfache Liste').then(function(t){
       aiText = t; aiRead(l, null);
     }).catch(function(e){
       aiAdd = {err: 'Link nicht gelesen (' + aiErr(e) + ') – den Rezepttext kopieren und hier einfügen.'}; aiText = url; render();
@@ -1752,15 +1762,10 @@
     applyPor(aiAdd);
     render();
   }
-  // Recipe form "Von Link lesen": the URL-context tool gives plain text (no schema possible), a second call structures it.
+  // Recipe form "Von Link lesen": the page as text, then a second call structures it.
   function recFromUrl(e, url){
     e.busy = true; e.err = ''; render();
-    aiChain(function(b, name){ return b.ai.getGenerativeModel(b.inst, {model: name, tools: [{urlContext: {}}]}); }).then(function(m){
-      return m.generateContent('Lies die Seite ' + url + '. Gib zuerst den Namen des Rezepts, dann die Anzahl Portionen, dann die Zutaten zurück, ' +
-        'eine Zeile pro Zutat mit Menge (z. B. „500 g Mehl“). Ohne Einleitung, ohne Zubereitung.');
-    }).then(function(res){
-      var t = (res.response.text() || '').trim();
-      if (!t) throw {message: 'Seite nicht lesbar'};
+    readUrl(url, 'zuerst den Namen des Rezepts, dann die Anzahl Portionen, dann die Zutaten').then(function(t){
       return aiModel(function(S){ return S.object({optionalProperties: ['title', 'servings'], properties: {title: S.string(), servings: S.number(), items: S.array({items: S.object({properties: {
         name: S.string(), amount: S.number(), unit: S.string()}, optionalProperties: ['amount', 'unit']})})}}); }).then(function(m){
         return m.generateContent('Mache aus dem Text ein Rezept: title = Name, servings = Portionen, items = Zutaten (gleiche zusammenzählen), name = kurzer Name ohne Menge, ' +
@@ -1781,14 +1786,9 @@
   }
   function recAddPhoto(l, id, f){
     var rc = (l.recipes || {})[id]; if (!f || !rc) return;
-    status = 'Foto wird gespeichert …'; render();
-    prepare(f).then(function(blob){
-      if (blob.size > MAX_FILE) throw {code: 'größer als 5 MB'};
-      var a = {id: randomId(24), kind: 'file', name: 'Foto ' + rc.t, type: blob.type || 'image/jpeg', size: blob.size};
-      return idbPut(a.id, blob).then(function(){ return l.shared ? uploadFile(a) : null; }).then(function(){
-        rc.ph = (rc.ph || []).concat([a]); var p = {}; p['recipes.' + id + '.ph'] = rc.ph; push(l, p); changed('Foto gespeichert');
-      });
-    }).catch(function(err){ status = 'Foto nicht gespeichert (' + aiErr(err) + ').'; render(); });
+    storeFile(l, f, 'Foto ' + rc.t, 'Foto', function(a){
+      rc.ph = (rc.ph || []).concat([a]); var p = {}; p['recipes.' + id + '.ph'] = rc.ph; push(l, p); changed('Foto gespeichert');
+    });
   }
   // What is missing for a recipe at its own portions: miss = at home empty or not enough, free = not tracked in Zuhause (salt, water).
   function recNeed(l, rc){
@@ -4903,28 +4903,18 @@
   // Photo per entry: stored like a group attachment (IndexedDB, chunks in Firestore for shared lists), item field ph.
   function attachPhoto(l, i, f){
     if (!f) return;
-    status = 'Foto wird gespeichert …'; render();
-    prepare(f).then(function(blob){
-      if (blob.size > MAX_FILE) throw {code: 'größer als 5 MB'};
-      var a = {id: randomId(24), kind: 'file', name: 'Foto ' + i.n, type: blob.type || 'image/jpeg', size: blob.size};
-      return idbPut(a.id, blob).then(function(){ return l.shared ? uploadFile(a) : null; }).then(function(){
-        if (i.ph) dropFile(i.ph);
-        i.ph = a; pushItem(l, i); changed('Foto gespeichert');
-      });
-    }).catch(function(err){ status = 'Foto nicht gespeichert (' + aiErr(err) + ').'; render(); });
+    storeFile(l, f, 'Foto ' + i.n, 'Foto', function(a){
+      if (i.ph) dropFile(i.ph);
+      i.ph = a; pushItem(l, i); changed('Foto gespeichert');
+    });
   }
   // Photo per remembered article (catalog.<key>.ph), stored like an entry photo; shown in Zuhause and the Wochenplan.
   function catPhoto(l, k, f){
     var c = (l.catalog || {})[k]; if (!f || !c) return;
-    status = 'Foto wird gespeichert …'; render();
-    prepare(f).then(function(blob){
-      if (blob.size > MAX_FILE) throw {code: 'größer als 5 MB'};
-      var a = {id: randomId(24), kind: 'file', name: 'Foto ' + c.n, type: blob.type || 'image/jpeg', size: blob.size};
-      return idbPut(a.id, blob).then(function(){ return l.shared ? uploadFile(a) : null; }).then(function(){
-        if (c.ph) dropFile(c.ph);
-        setHome(l, k, {ph: a}); toast('Foto gespeichert');
-      });
-    }).catch(function(err){ status = 'Foto nicht gespeichert (' + aiErr(err) + ').'; render(); });
+    storeFile(l, f, 'Foto ' + c.n, 'Foto', function(a){
+      if (c.ph) dropFile(c.ph);
+      setHome(l, k, {ph: a}); toast('Foto gespeichert');
+    });
   }
   // Thumbnail in the row: the blob comes from IndexedDB (or the shared chunks) once and stays as an object URL.
   var thumbs = {};
