@@ -3704,10 +3704,19 @@
   }
   // Suggestions: the usual values plus everything already used in this list.
   var ZS = ['neu', 'wie neu', 'gebraucht', 'OVP', 'beschädigt'], SEL = ['häufig', 'selten', 'sehr selten', 'legendär'];
-  function condValues(l, f, base){
+  // Values without blanks and without case-insensitive doubles, first spelling wins.
+  function uniq(vals){
     var seen = {}, out = [];
-    base.concat(l.items.map(function(i){ return i[f] || ''; })).forEach(function(n){ if (n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()] = 1; out.push(n); } });
+    vals.forEach(function(n){ n = String(n || '').trim(); if (n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()] = 1; out.push(n); } });
     return out;
+  }
+  function itemVals(l, f){ return uniq(l.items.map(function(i){ return i[f]; })); }
+  function condValues(l, f, base){ return uniq(base.concat(itemVals(l, f))); }
+  // Filter dropdown per phone and list, stored under KEY:<key>:<list id>; opts = [[value, text]], '' = all.
+  function filterSelect(l, key, label, opts){
+    var cur = lsGet(KEY + ':' + key + ':' + l.id) || '';
+    return h('select', {class:'condsel', 'aria-label': label, onchange: function(e){ lsSet(KEY + ':' + key + ':' + l.id, e.target.value); render(); }},
+      opts.map(function(o){ return h('option', {value: o[0], text: o[1], selected: cur.toLowerCase() === o[0].toLowerCase()}); }));
   }
   // Filter per phone and list: '' or 'zs:<value>' / 'sel:<value>'.
   function condFilter(l){ return lsGet(KEY + ':cf:' + l.id) || ''; }
@@ -3717,11 +3726,7 @@
   }
   // Shops: names used on entries and receipts; filter per phone and list ('' = all, '~' = without shop).
   function shopNames(l){
-    var seen = {}, out = [];
-    var add = function(n){ n = (n || '').trim(); if (n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()] = 1; out.push(n); } };
-    l.items.forEach(function(i){ add(i.sh); });
-    Object.keys(l.bills || {}).forEach(function(k){ add(l.bills[k].shop); });
-    return out;
+    return uniq(l.items.map(function(i){ return i.sh; }).concat(Object.keys(l.bills || {}).map(function(k){ return l.bills[k].shop; })));
   }
   function shopFilter(l){ return kind(l).shop ? lsGet(KEY + ':sf:' + l.id) || '' : ''; }
   function shopMatch(l, i){
@@ -3729,12 +3734,9 @@
     return f === '~' ? !i.sh : (i.sh || '').toLowerCase() === f.toLowerCase();
   }
   function shopSelect(l){
-    var used = []; l.items.forEach(function(i){ if (i.sh && used.every(function(x){ return x.toLowerCase() !== i.sh.toLowerCase(); })) used.push(i.sh); });
-    var cur = shopFilter(l);
-    if (!used.length && !cur) return null;
-    return h('select', {class:'condsel', 'aria-label':'Nach Geschäft filtern', onchange: function(e){ lsSet(KEY + ':sf:' + l.id, e.target.value); render(); }},
-      [h('option', {value:'', text:'Alle Geschäfte'})].concat(used.map(function(v){ return h('option', {value: v, text: v, selected: cur.toLowerCase() === v.toLowerCase()}); }),
-        [h('option', {value:'~', text:'Ohne Geschäft', selected: cur === '~'})]));
+    var used = itemVals(l, 'sh');
+    if (!used.length && !shopFilter(l)) return null;
+    return filterSelect(l, 'sf', 'Nach Geschäft filtern', [['', 'Alle Geschäfte']].concat(used.map(function(v){ return [v, v]; }), [['~', 'Ohne Geschäft']]));
   }
   // Wish list: open entries marked "gewünscht", shared as plain text (WhatsApp etc.).
   function wishShare(l){
@@ -3750,13 +3752,10 @@
     }});
   }
   function condSelect(l){
-    var used = function(fld){ var seen = {}, out = []; l.items.forEach(function(i){ var v = i[fld]; if (v && !seen[v.toLowerCase()]){ seen[v.toLowerCase()] = 1; out.push(v); } }); return out; };
-    var zs = used('zs'), sel = used('sel'), cur = condFilter(l);
+    var zs = itemVals(l, 'zs'), sel = itemVals(l, 'sel');
     if (!zs.length && !sel.length) return null;
-    return h('select', {class:'condsel', 'aria-label':'Nach Zustand oder Seltenheit filtern', onchange: function(e){ lsSet(KEY + ':cf:' + l.id, e.target.value); render(); }},
-      [h('option', {value:'', text:'Alle Zustände'})].concat(
-        zs.map(function(v){ return h('option', {value:'zs:' + v, text:'Zustand: ' + v, selected: cur.toLowerCase() === ('zs:' + v).toLowerCase()}); }),
-        sel.map(function(v){ return h('option', {value:'sel:' + v, text:'Seltenheit: ' + v, selected: cur.toLowerCase() === ('sel:' + v).toLowerCase()}); })));
+    return filterSelect(l, 'cf', 'Nach Zustand oder Seltenheit filtern', [['', 'Alle Zustände']].concat(
+      zs.map(function(v){ return ['zs:' + v, 'Zustand: ' + v]; }), sel.map(function(v){ return ['sel:' + v, 'Seltenheit: ' + v]; })));
   }
   function kindHint(l){
     var k = kind(l), on = [];
