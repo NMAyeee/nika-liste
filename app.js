@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 188;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 189;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -451,6 +451,7 @@
   }
   function fileSize(n){ return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
   function safeUrl(u){ return /^https?:\/\//i.test(u || '') ? u : null; }
+  function linkUrl(u){ u = String(u || '').trim(); return u && !/^https?:\/\//i.test(u) ? 'https://' + u : u; }
 
   // data.pendUp = attachment ids whose upload failed; their bytes are still in IndexedDB.
   function markUpload(a, failed){
@@ -1718,7 +1719,7 @@
   function withHome(l, items, recipe){
     return items.map(function(x){ var hi = homeInfo(l, x.n, x); x.on = !(recipe && hi && hi.have && hi.enough !== false); return x; });
   }
-  // Saved recipes: l.recipes.<id> = {t, items: [{n, q, m, u, note, g}]}, shared with the list.
+  // Saved recipes: l.recipes.<id> = {t, por, ph, url, items: [{n, q, m, u, note, g}]}, shared with the list.
   // Portions: amounts are kept for the recipe's own portions (m0) and scaled for the chosen ones; pieces are rounded up.
   function scaleAmt(m, u, f){
     if (!(m > 0)) return m; var v = m * f;
@@ -1738,8 +1739,9 @@
         'aria-label':'Rezept ist für so viele Portionen', onchange: function(e){ a.por0 = Math.max(1, parseInt(e.target.value, 10) || 1); onChange(); }})])
         : h('small', {class:'porbase', text:'Rezept für ' + a.por0})]);
   }
-  function saveRecipe(l, t, items, por){
+  function saveRecipe(l, t, items, por, url){
     var id = uid('r'), rc = {t: t, por: por || null, ph: [], items: items.map(function(x){ var m = x.m0 !== undefined ? x.m0 : x.m; return {n: x.n, q: x.q || 1, m: m || null, u: x.u || '', note: x.note || '', g: x.g || ''}; })};
+    if (url) rc.url = url;
     l.recipes = l.recipes || {}; l.recipes[id] = rc;
     var p = {}; p['recipes.' + id] = rc; push(l, p);
     return id;
@@ -1749,6 +1751,33 @@
     aiAdd = {rid: id, title: rc.t, own: true, por0: rc.por || 2, por: por || rc.por || 2, items: withHome(l, rc.items.map(function(x){ return {n: x.n, q: x.q || 1, m: x.m, u: x.u || '', note: x.note || '', g: x.g || ''}; }), true)};
     applyPor(aiAdd);
     render();
+  }
+  // Recipe form "Von Link lesen": the URL-context tool gives plain text (no schema possible), a second call structures it.
+  function recFromUrl(e, url){
+    e.busy = true; e.err = ''; render();
+    aiChain(function(b, name){ return b.ai.getGenerativeModel(b.inst, {model: name, tools: [{urlContext: {}}]}); }).then(function(m){
+      return m.generateContent('Lies die Seite ' + url + '. Gib zuerst den Namen des Rezepts, dann die Anzahl Portionen, dann die Zutaten zurück, ' +
+        'eine Zeile pro Zutat mit Menge (z. B. „500 g Mehl“). Ohne Einleitung, ohne Zubereitung.');
+    }).then(function(res){
+      var t = (res.response.text() || '').trim();
+      if (!t) throw {message: 'Seite nicht lesbar'};
+      return aiModel(function(S){ return S.object({optionalProperties: ['title', 'servings'], properties: {title: S.string(), servings: S.number(), items: S.array({items: S.object({properties: {
+        name: S.string(), amount: S.number(), unit: S.string()}, optionalProperties: ['amount', 'unit']})})}}); }).then(function(m){
+        return m.generateContent('Mache aus dem Text ein Rezept: title = Name, servings = Portionen, items = Zutaten (gleiche zusammenzählen), name = kurzer Name ohne Menge, ' +
+          'amount + unit = Menge (unit genau eine von: Stk., g, kg, ml, l, Pkg.; ohne Menge weglassen). Text: ' + t);
+      });
+    }).then(function(res){
+      var out = JSON.parse(res.response.text()), items = (out.items || []).filter(function(x){ return x && x.name; });
+      if (!items.length) throw {message: 'keine Zutaten gefunden'};
+      if (recEdit !== e) return;   // form closed meanwhile
+      if (!e.t.trim()) e.t = String(out.title || '').trim().slice(0, 60);
+      if (out.servings >= 1) e.por = Math.round(out.servings);
+      e.items = items.map(function(x){ return {n: String(x.name).slice(0, 120), m: x.amount > 0 ? Math.round(x.amount * 100) / 100 : null, u: x.amount > 0 ? normUnit(x.unit) : '', q: 1}; });
+      e.busy = false; render();
+    }).catch(function(err){
+      if (recEdit !== e) return;
+      e.busy = false; e.err = 'Link nicht gelesen (' + aiErr(err) + ') – Zutaten von Hand eintragen.'; render();
+    });
   }
   function recAddPhoto(l, id, f){
     var rc = (l.recipes || {})[id]; if (!f || !rc) return;
@@ -1964,6 +1993,7 @@
           return h('div', {class:'recphoto'}, [thumb(a), confirmBtn('rcph:' + a.id, '×', 'Weg?', 'attdel', function(){
             dropFile(a); rc.ph.splice(ix, 1); var p = {}; p['recipes.' + id + '.ph'] = rc.ph; push(l, p); changed('Foto entfernt'); })]);
         }).concat([h('label', {class:'filepick small', for:'rec-ph', text:'+ Foto'}), pf])),
+        safeUrl(rc.url) ? h('a', {class:'reclink', href: rc.url, target:'_blank', rel:'noopener noreferrer', text:'Original-Rezept öffnen ↗'}) : null,
         h('h3', {text:'Zutaten'}), porRow(ps, render, false),
         h('ul', {class:'recitems'}, rc.items.map(function(x){
           var sm = scaleAmt(x.m, x.u, f), hi = homeInfo(l, x.n, {m: sm, u: x.u, q: x.q}), amt = x.m > 0 ? String(sm).replace('.', ',') + (x.u ? ' ' + x.u : '') : x.q > 1 ? x.q + ' Stk.' : '';
@@ -1972,7 +2002,7 @@
         h('button', {type:'button', text:'Zutaten auf die Liste', onclick: function(){ recOpen = null; openRecipe(l, id, ps.por); }}),
         rem(l) ? h('button', {type:'button', class:'ghost', text:'Gekocht – vom Vorrat abziehen', onclick: function(){ openCook(l, id, ps.por); }}) : null,
         h('div', {class:'row'}, [h('button', {type:'button', class:'ghost', text:'Bearbeiten', onclick: function(){
-            recEdit = {id: id, t: rc.t, por: rc.por || 2, items: rc.items.map(function(x){ return {n: x.n, m: x.m, u: x.u, q: x.q || 1, note: x.note || '', g: x.g || ''}; })}; render(); }}),
+            recEdit = {id: id, t: rc.t, por: rc.por || 2, url: rc.url || '', items: rc.items.map(function(x){ return {n: x.n, m: x.m, u: x.u, q: x.q || 1, note: x.note || '', g: x.g || ''}; })}; render(); }}),
           confirmBtn('rcdel:' + id, 'Rezept löschen', 'Wirklich löschen?', 'danger', function(){
             (rc.ph || []).forEach(dropFile); delete l.recipes[id]; var p = {}; p['recipes.' + id] = DEL; push(l, p); recOpen = null; changed('Rezept gelöscht'); })])])])]);
   }
@@ -2036,14 +2066,22 @@
         ev.preventDefault();
         var t = e.t.trim(), items = e.items.filter(function(x){ return x.n.trim(); });
         if (!t){ nm.focus(); return; }
+        var url = safeUrl(linkUrl(e.url)) || '';
         if (e.id && l.recipes[e.id]){
           var rc = l.recipes[e.id]; rc.t = t; rc.por = e.por; delete recPor[e.id]; rc.items = items.map(function(x){ return {n: x.n.trim(), q: x.q || 1, m: x.m || null, u: x.u || '', note: x.note || '', g: x.g || ''}; });
-          var p = {}; p['recipes.' + e.id + '.t'] = rc.t; p['recipes.' + e.id + '.por'] = rc.por; p['recipes.' + e.id + '.items'] = rc.items; push(l, p); recOpen = e.id;
-        } else recOpen = saveRecipe(l, t, items.map(function(x){ x.n = x.n.trim(); return x; }), e.por);
+          var p = {}; p['recipes.' + e.id + '.t'] = rc.t; p['recipes.' + e.id + '.por'] = rc.por; p['recipes.' + e.id + '.items'] = rc.items;
+          if (url) rc.url = url; else delete rc.url;
+          p['recipes.' + e.id + '.url'] = url || DEL; push(l, p); recOpen = e.id;
+        } else recOpen = saveRecipe(l, t, items.map(function(x){ x.n = x.n.trim(); return x; }), e.por, url);
         recEdit = null; changed('Rezept gespeichert');
       }}, [
         h('div', {class:'sheethead'}, [h('h3', {text: e.id ? 'Rezept bearbeiten' : 'Neues Rezept'}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
         nm,
+        h('div', {class:'reclinkrow'}, [h('input', {id:'rce-url', type:'url', inputmode:'url', placeholder:'Link zum Rezept (optional)', 'aria-label':'Link zum Rezept', value: e.url || '', maxlength:'500',
+            oninput: function(ev){ e.url = ev.target.value; }}),
+          RECAPTCHA_KEY ? h('button', {type:'button', class:'ghost', text: e.busy ? 'Liest …' : 'Von Link lesen', disabled: e.busy || null, onclick: function(){
+            var u = safeUrl(linkUrl(e.url)); if (!u){ $('rce-url').focus(); return; } e.url = u; recFromUrl(e, u); }}) : null]),
+        e.err ? h('p', {class:'hint', text: e.err}) : e.busy ? h('p', {class:'hint', text:'Die KI liest die Seite – Name, Portionen und Zutaten werden ausgefüllt.'}) : null,
         h('label', {class:'porbase', for:'rce-por'}, [document.createTextNode('Mengen gelten für '), h('input', {id:'rce-por', class:'hmin', type:'number', inputmode:'numeric', min:'1', step:'1', value: String(e.por || 2),
           oninput: function(ev){ e.por = Math.max(1, parseInt(ev.target.value, 10) || 1); }}), document.createTextNode(' Portionen')]),
         h('div', {class:'brow bhead recrow', 'aria-hidden':'true'}, [h('span'), h('span', {text:'Zutat'}), h('span', {text:'Menge'}), h('span', {text:'Einheit'})]),
