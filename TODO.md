@@ -72,6 +72,8 @@
   - [ ] am Handy testen
 - [x] Paket C: Sätze pro Körperregion, Kalender + Serie, Körpergewicht und Maße, Export CSV (v187)
   - [ ] am Handy testen
+- [x] Rezept-Link am PC: Link ins KI-Feld einfügen liest die Seite wie beim Teilen (v188)
+  - [ ] am PC testen
 
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy

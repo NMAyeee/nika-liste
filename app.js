@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 187;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 188;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -1617,6 +1617,9 @@
   function aiRead(l, file, job, ai){
     var text = job && job.bg ? '' : aiText.trim();
     if (!text && !file) return;
+    // A pasted link (PC has no share menu) is read like a shared one.
+    var link = !file && !ai && !(job && job.bg) && RECAPTCHA_KEY && /https?:\/\/\S+/.exec(text);
+    if (link && text.replace(link[0], '').trim().length < 40) return aiFromUrl(l, link[0]);
     var k = kind(l), cat = l.catalog || {};
     var loc = !file && !ai && !(job && job.bg) ? parseList(l, text) : null;
     if (loc){ aiAdd = {title: '', own: false, por0: null, por: null, file: null, local: true, items: withHome(l, loc, false)}; render(); return; }
@@ -2831,7 +2834,7 @@
       h('div', {class:'row'}, [h('button', {type:'button', class:'ghost', text:'Zurück', onclick: function(){ aiAdd = {}; render(); }}),
         h('button', {type:'submit', text:'Hinzufügen'})])];
     else {
-      var ta = h('textarea', {id:'ai-text', rows:'5', placeholder:'Rezept oder Liste einfügen, z. B. „Milch, 2 Paprika, Eier“', oninput: function(e){ aiText = e.target.value; }});
+      var ta = h('textarea', {id:'ai-text', rows:'5', placeholder:'Rezept, Link zum Rezept oder Liste einfügen, z. B. „Milch, 2 Paprika, Eier“', oninput: function(e){ aiText = e.target.value; }});
       ta.value = aiText;
       var file = h('input', {type:'file', id:'ai-file', class:'visually-hidden', accept:'image/*,application/pdf,.pdf', onchange: function(e){
         var f = e.target.files && e.target.files[0]; if (f) aiRead(l, f); }});
