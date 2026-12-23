@@ -242,7 +242,8 @@
     return lines.map(function(t){ var o = (old || []).filter(function(x){ return x.t === t; })[0]; return {t: t, d: !!(o && o.d)}; });
   }
   function overdue(i){ return !i.d && !!i.due && new Date(i.due + 'T' + (i.dueT || '23:59') + ':59') < new Date(); }
-  function today(){ var d = new Date(), p = function(x){ return (x < 10 ? '0' : '') + x; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function isoDay(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function today(){ return isoDay(new Date()); }
   // Open to-dos due today or earlier, over all to-do lists.
   function dueAll(){
     var out = [], t = today();
@@ -294,7 +295,8 @@
     u = String(u || '').trim().toLowerCase().replace(/\.$/, '');
     return {stk: 'Stk.', 'stück': 'Stk.', stueck: 'Stk.', g: 'g', gramm: 'g', kg: 'kg', kilo: 'kg', ml: 'ml', l: 'l', liter: 'l', pkg: 'Pkg.', packung: 'Pkg.', pck: 'Pkg.'}[u] || '';
   }
-  function amtText(i){ return typeof i.m === 'number' && i.m > 0 ? String(Math.round(i.m * 100) / 100).replace('.', ',') + (i.u ? ' ' + i.u : '') : ''; }
+  function numText(x){ return String(Math.round(x * 100) / 100).replace('.', ','); }
+  function amtText(i){ return typeof i.m === 'number' && i.m > 0 ? numText(i.m) + (i.u ? ' ' + i.u : '') : ''; }
   // Same unit: amounts add up; otherwise the existing amount stays.
   function addAmount(ex, m, u){
     if (typeof m !== 'number' || !(m > 0)) return;
@@ -1715,12 +1717,12 @@
     // three or more sorts at home: only the sum, not every sort
     if (da.length > 2){
       var cnt = da.map(homeCnt).filter(function(x){ return x !== null; }), sum = cnt.reduce(function(s, x){ return s + x; }, 0);
-      return {have: true, enough: enough, txt: 'zuhause: ' + (cnt.length ? String(Math.round(sum * 100) / 100).replace('.', ',') + (cnt.length < da.length ? '+' : '') + ' Stk. in ' : '') +
+      return {have: true, enough: enough, txt: 'zuhause: ' + (cnt.length ? numText(sum) + (cnt.length < da.length ? '+' : '') + ' Stk. in ' : '') +
         da.length + ' Sorten' + (enough === false && need ? ' – zu wenig' : '')};
     }
     return {have: true, enough: enough, txt: 'zuhause: ' + da.map(function(v){
       var k = homeCnt(v), z = homeSize(v);
-      return (vs.length > 1 || v.n.toLowerCase() !== n.trim().toLowerCase() ? v.n + ' ' : '') + (k !== null ? String(Math.round(k * 100) / 100).replace('.', ',') + ' Stk.' + (z ? ' à ' + sizeText(z) : '') : v.st === 'low' ? 'wenig' : 'da');
+      return (vs.length > 1 || v.n.toLowerCase() !== n.trim().toLowerCase() ? v.n + ' ' : '') + (k !== null ? numText(k) + ' Stk.' + (z ? ' à ' + sizeText(z) : '') : v.st === 'low' ? 'wenig' : 'da');
     }).join(', ') + (enough === false && need && da.some(function(v){ return v.st !== 'low'; }) ? ' – zu wenig' : '')};
   }
   // yellow = there (enough or cannot tell), green = there but too little, grey = empty
@@ -1996,7 +1998,7 @@
         safeUrl(rc.url) ? h('a', {class:'reclink', href: rc.url, target:'_blank', rel:'noopener noreferrer', text:'Original-Rezept öffnen ↗'}) : null,
         h('h3', {text:'Zutaten'}), porRow(ps, render, false),
         h('ul', {class:'recitems'}, rc.items.map(function(x){
-          var sm = scaleAmt(x.m, x.u, f), hi = homeInfo(l, x.n, {m: sm, u: x.u, q: x.q}), amt = x.m > 0 ? String(sm).replace('.', ',') + (x.u ? ' ' + x.u : '') : x.q > 1 ? x.q + ' Stk.' : '';
+          var sm = scaleAmt(x.m, x.u, f), hi = homeInfo(l, x.n, {m: sm, u: x.u, q: x.q}), amt = x.m > 0 ? amtText({m: sm, u: x.u}) : x.q > 1 ? x.q + ' Stk.' : '';
           return h('li', null, [h('span', {text: (amt ? amt + ' ' : '') + x.n}), hi ? h('small', {class:'bscan ' + homeCls(hi), text: hi.txt}) : null]);
         })),
         h('button', {type:'button', text:'Zutaten auf die Liste', onclick: function(){ recOpen = null; openRecipe(l, id, ps.por); }}),
@@ -2051,9 +2053,9 @@
             [h('option', {value:'', text:'nicht im Vorrat'})].concat(all.map(function(k){ return h('option', {value: k, text: cat[k].n, selected: r.k === k}); })));
           var xin = h('input', {class:'hmin', type:'number', inputmode:'decimal', min:'0', step:'any', value: r.x > 0 ? String(r.x) : '', placeholder:'0', 'aria-label':'Stück abziehen ' + r.n,
             oninput: function(e){ var v = parseFloat(String(e.target.value).replace(',', '.')); r.x = v > 0 ? v : 0; }});
-          var amt = r.m > 0 ? String(r.m).replace('.', ',') + (r.u ? ' ' + r.u : '') : '';
+          var amt = amtText(r);
           return h('li', null, [h('label', {class:'bn', for: cb.id}, [cb, h('span', {text: (amt ? amt + ' ' : '') + r.n}),
-              h('small', {class:'bscan', text: !c ? 'nicht im Vorrat' : cur === null ? 'Stück zuhause unbekannt – erst in Zuhause eintragen' : 'zuhause: ' + String(cur).replace('.', ',') + ' Stk.' + (homeSize(c) ? ' à ' + sizeText(homeSize(c)) : '')})]),
+              h('small', {class:'bscan', text: !c ? 'nicht im Vorrat' : cur === null ? 'Stück zuhause unbekannt – erst in Zuhause eintragen' : 'zuhause: ' + numText(cur) + ' Stk.' + (homeSize(c) ? ' à ' + sizeText(homeSize(c)) : '')})]),
             h('div', {class:'cookrow'}, [sel, h('span', {class:'hlab', text:'−'}), xin, h('span', {class:'hlab', text:'Stk.'})])]);
         })),
         h('button', {type:'submit', text:'Vom Vorrat abziehen'})])])]);
@@ -2585,7 +2587,7 @@
       var allOut = cs.every(function(c){ return c.st === 'out'; }), anyLow = cs.some(function(c){ return c.st; });
       var onGen = l.items.some(function(i){ return !i.d && i.gen && i.n.toLowerCase() === p.n.toLowerCase(); });
       return {out: allOut, el: h('div', {class: cls}, [h('div', drag(p.keys[0], {class:'name'}, true), [h('b', {text: p.n}), h('span', {class:'pmeta', text: ' · ' + cs.length + ' Sorten' +
-          (total !== null ? ' · ' + String(Math.round(total * 100) / 100).replace('.', ',') + ' Stk. gesamt' : '') + (allOut ? ' · leer' : anyLow ? ' · knapp' : '')})]),
+          (total !== null ? ' · ' + numText(total) + ' Stk. gesamt' : '') + (allOut ? ' · leer' : anyLow ? ' · knapp' : '')})]),
         onGen ? h('span', {class:'onlist', text:'auf der Liste'}) : compact ? null : h('button', {type:'button', class:'tolist', text:'+ egal welche', onclick: function(){ addGeneric(l, p.n); }})])};
     };
     var prodBlock = function(p){
@@ -2757,7 +2759,7 @@
     function compactRow(k, inProd){
       var c = cat[k], n = homeCnt(c), z = homeSize(c), long = false, timer = null, stop = function(){ clearTimeout(timer); };
       var open = function(){ long = true; homeEdit = k; render(); };
-      var amt = n !== null && n > 0 ? String(Math.round(n * 100) / 100).replace('.', ',') + ' Stk.' + (z ? ' à ' + sizeText(z) : '') : c.st === 'out' ? 'leer' : c.st === 'low' ? 'wenig' : knownHome(c) ? 'da' : '?';
+      var amt = n !== null && n > 0 ? numText(n) + ' Stk.' + (z ? ' à ' + sizeText(z) : '') : c.st === 'out' ? 'leer' : c.st === 'low' ? 'wenig' : knownHome(c) ? 'da' : '?';
       return slide(h('button', drag(k, {type:'button', class:'hcomp st-' + (c.st || (knownHome(c) ? 'ok' : 'unk')) + (inProd ? ' cvar' : ''), 'aria-label': c.n + ', ' + amt + ' – lange drücken zum Ändern',
         onclick: function(){ if (long){ long = false; return; } },
         oncontextmenu: function(ev){ ev.preventDefault(); stop(); if (!long) open(); },
@@ -4218,7 +4220,6 @@
   // Training plan: an exercise (item) keeps sets ss, reps wh, weight kg, duration du (min), pause ps (s), region rg, photo ph,
   // video link vid; sd = sets done today, hd / ad = hidden from / added to today (date), th = history [{t, s, wh, kg, du}].
   var PAUSES = [0, 30, 45, 60, 90, 120, 180, 300];
-  function numText(x){ return String(Math.round(x * 100) / 100).replace('.', ','); }
   function secText(s){ return s < 60 ? s + ' s' : Math.floor(s / 60) + (s % 60 ? ':' + (s % 60 < 10 ? '0' : '') + s % 60 : '') + ' min'; }
   function shortDay(t){ return t.slice(8, 10) + '.' + t.slice(5, 7) + '.'; }
   function setsText(s, wh){ return s && wh ? s + ' × ' + wh : s ? s + (s === 1 ? ' Satz' : ' Sätze') : wh ? wh + ' Wdh.' : ''; }
@@ -4322,7 +4323,6 @@
   // its exercises are g.ex (item ids, one exercise can be in several days); without g.ex the items with i.g count.
   var trainWeek = 0;
   function trainTab(l){ return lsGet(KEY + ':tt:' + l.id) || 'today'; }
-  function isoDay(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   var WD = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
   function setWd(l, g, wd, on){
     g.wd = (g.wd || []).filter(function(x){ return x !== wd; });
