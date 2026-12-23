@@ -2659,8 +2659,9 @@
     function drag(k, attrs, head){
       if (!fine) return attrs;
       attrs.draggable = 'true';
+      var start = dragStart('home:' + k + (head ? '#p' : ''));
       attrs.ondragstart = function(e){
-        e.stopPropagation(); e.dataTransfer.setData('text/plain', 'home:' + k + (head ? '#p' : '')); e.dataTransfer.effectAllowed = 'move';
+        start(e);
         // Empty categories appear only while dragging; a DOM change inside dragstart would cancel the drag.
         setTimeout(function(){ document.body.classList.add('homedrag'); }, 0);
       };
