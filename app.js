@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 189;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 190;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -1006,6 +1006,13 @@
     (kids || []).forEach(function(c){ if (c) el.appendChild(c); });
     return el;
   }
+  // Bottom sheet: backdrop (tap closes) plus the dialog; header with title and a close button.
+  function sheetBox(close, label, kids, cls){
+    return h('div', null, [h('div', {class:'backdrop', onclick: close}), h('div', {class:'addsheet' + (cls ? ' ' + cls : ''), role:'dialog', 'aria-label': label}, kids)]);
+  }
+  function sheetHead(title, close, btn){
+    return h('div', {class:'sheethead'}, [h('h3', {text: title}), h('button', {type:'button', class:'ghost', text: btn || 'Schließen', onclick: close})]);
+  }
   function euro(p){
     return (p % 1 ? p.toLocaleString('de-AT', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : p.toLocaleString('de-AT')) + ' €';
   }
@@ -1143,7 +1150,7 @@
       var p = {}; p['bills.' + id + '.a'] = b.a; p['bills.' + id + '.shop'] = b.shop; p['bills.' + id + '.items'] = items;
       push(l, p); billEdit = null; billVals = {}; changed(); toast('Beleg geändert');
     }}, [
-      h('div', {class:'sheethead'}, [h('h3', {text:'Beleg ändern'}), h('button', {type:'button', class:'ghost', text:'Abbrechen', onclick: close})]),
+      sheetHead('Beleg ändern', close, 'Abbrechen'),
       h('label', {class:'blabel', for: payer.id, text:'Bezahlt von (an der Kassa)'}), payer, shop,
       h('datalist', {id:'bill-people'}, payerNames(l).map(function(n){ return h('option', {value: n}); })),
       h('div', {class:'brow bhead', 'aria-hidden':'true'}, [h('span', {text:'Anzahl'}), h('span', {text:'€ pro Stück'}), h('span', {text:'Für'})]),
@@ -1366,9 +1373,7 @@
     if (!ex) f.name.value = detail.n;
     f.quick = null;
     var close = function(){ detail = null; render(); };
-    return h('div', null, [
-      h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Eintrag bearbeiten'}, [
+    return sheetBox(close, 'Eintrag bearbeiten', [
         h('form', {class:'add', onsubmit: function(e){
           e.preventDefault();
           var v = read(l, f); if (!v) return; fixRep(v);
@@ -1383,7 +1388,7 @@
           .concat(formBody(f, l), [h('div', {class:'row'}, [
             ex ? h('button', {type:'button', class:'ghost', text:'Von der Liste nehmen', onclick: function(){ detail = null; togglePick(l, {n: ex.n}); }})
                : h('button', {type:'button', class:'ghost', text:'Abbrechen', onclick: close}),
-            h('button', {type:'submit', text: ex ? 'Übernehmen' : 'Hinzufügen'})])]))])]);
+            h('button', {type:'submit', text: ex ? 'Übernehmen' : 'Hinzufügen'})])]))]);
   }
 
   // Receipt scan: Gemini (Firebase AI Logic, free Gemini Developer API) reads the photo; App Check (reCAPTCHA
@@ -1988,9 +1993,8 @@
     if (!rc){ recOpen = null; return h('div'); }
     var ps = recPor[id] = recPor[id] || {por0: rc.por || 2, por: rc.por || 2}, f = ps.por / ps.por0;
     var pf = h('input', {type:'file', id:'rec-ph', class:'visually-hidden', accept: PHOTO_ACCEPT, onchange: function(e){ recAddPhoto(l, id, e.target.files && e.target.files[0]); }});
-    return h('div', null, [h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label': rc.t}, [h('div', {class:'add'}, [
-        h('div', {class:'sheethead'}, [h('h3', {text: rc.t}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
+    return sheetBox(close, rc.t, [h('div', {class:'add'}, [
+        sheetHead(rc.t, close),
         h('div', {class:'recphotos'}, (rc.ph || []).map(function(a, ix){
           return h('div', {class:'recphoto'}, [thumb(a), confirmBtn('rcph:' + a.id, '×', 'Weg?', 'attdel', function(){
             dropFile(a); rc.ph.splice(ix, 1); var p = {}; p['recipes.' + id + '.ph'] = rc.ph; push(l, p); changed('Foto entfernt'); })]);
@@ -2006,7 +2010,7 @@
         h('div', {class:'row'}, [h('button', {type:'button', class:'ghost', text:'Bearbeiten', onclick: function(){
             recEdit = {id: id, t: rc.t, por: rc.por || 2, url: rc.url || '', items: rc.items.map(function(x){ return {n: x.n, m: x.m, u: x.u, q: x.q || 1, note: x.note || '', g: x.g || ''}; })}; render(); }}),
           confirmBtn('rcdel:' + id, 'Rezept löschen', 'Wirklich löschen?', 'danger', function(){
-            (rc.ph || []).forEach(dropFile); delete l.recipes[id]; var p = {}; p['recipes.' + id] = DEL; push(l, p); recOpen = null; changed('Rezept gelöscht'); })])])])]);
+            (rc.ph || []).forEach(dropFile); delete l.recipes[id]; var p = {}; p['recipes.' + id] = DEL; push(l, p); recOpen = null; changed('Rezept gelöscht'); })])])]);
   }
   // Pieces to take off for an ingredient: Stk. directly, g/ml through the size of one piece; 0 when it cannot be worked out.
   function piecesFor(c, m, u){
@@ -2028,8 +2032,7 @@
     var rc = (l.recipes || {})[cook.id], cat = l.catalog || {}, close = function(){ cook = null; render(); };
     if (!rc){ cook = null; return h('div'); }
     var all = Object.keys(cat).sort(function(a, b){ return cat[a].n.localeCompare(cat[b].n, 'de'); });
-    return h('div', null, [h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Gekocht: ' + rc.t}, [h('form', {class:'add', onsubmit: function(ev){
+    return sheetBox(close, 'Gekocht: ' + rc.t, [h('form', {class:'add', onsubmit: function(ev){
         ev.preventDefault();
         var n = 0, low = [];
         cook.rows.forEach(function(r){
@@ -2044,7 +2047,7 @@
         cook = null;
         changed(n + (n === 1 ? ' Zutat' : ' Zutaten') + ' vom Vorrat abgezogen' + (low.length ? ' – auf die Liste: ' + low.join(', ') : ''));
       }}, [
-        h('div', {class:'sheethead'}, [h('h3', {text:'Gekocht: ' + rc.t}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
+        sheetHead('Gekocht: ' + rc.t, close),
         h('p', {class:'hint', text:'Prüfen, was abgezogen wird – Artikel und Stück lassen sich ändern. Ohne Häkchen bleibt der Vorrat, wie er ist.'}),
         h('ul', {class:'blist'}, cook.rows.map(function(r, ix){
           var c = r.k && cat[r.k], cur = c ? homeCnt(c) : null;
@@ -2058,13 +2061,12 @@
               h('small', {class:'bscan', text: !c ? 'nicht im Vorrat' : cur === null ? 'Stück zuhause unbekannt – erst in Zuhause eintragen' : 'zuhause: ' + numText(cur) + ' Stk.' + (homeSize(c) ? ' à ' + sizeText(homeSize(c)) : '')})]),
             h('div', {class:'cookrow'}, [sel, h('span', {class:'hlab', text:'−'}), xin, h('span', {class:'hlab', text:'Stk.'})])]);
         })),
-        h('button', {type:'submit', text:'Vom Vorrat abziehen'})])])]);
+        h('button', {type:'submit', text:'Vom Vorrat abziehen'})])]);
   }
   function recEditSheet(l){
     var e = recEdit, close = function(){ recEdit = null; render(); };
     var nm = h('input', {id:'rce-name', placeholder:'Name des Rezepts', 'aria-label':'Name des Rezepts', value: e.t, maxlength:'60', oninput: function(ev){ e.t = ev.target.value; }});
-    return h('div', null, [h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Rezept bearbeiten'}, [h('form', {class:'add', onsubmit: function(ev){
+    return sheetBox(close, 'Rezept bearbeiten', [h('form', {class:'add', onsubmit: function(ev){
         ev.preventDefault();
         var t = e.t.trim(), items = e.items.filter(function(x){ return x.n.trim(); });
         if (!t){ nm.focus(); return; }
@@ -2077,7 +2079,7 @@
         } else recOpen = saveRecipe(l, t, items.map(function(x){ x.n = x.n.trim(); return x; }), e.por, url);
         recEdit = null; changed('Rezept gespeichert');
       }}, [
-        h('div', {class:'sheethead'}, [h('h3', {text: e.id ? 'Rezept bearbeiten' : 'Neues Rezept'}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
+        sheetHead(e.id ? 'Rezept bearbeiten' : 'Neues Rezept', close),
         nm,
         h('div', {class:'reclinkrow'}, [h('input', {id:'rce-url', type:'url', inputmode:'url', placeholder:'Link zum Rezept (optional)', 'aria-label':'Link zum Rezept', value: e.url || '', maxlength:'500',
             oninput: function(ev){ e.url = ev.target.value; }}),
@@ -2097,7 +2099,7 @@
             h('button', {type:'button', class:'attdel', 'aria-label':'Zutat entfernen', text:'×', onclick: function(){ e.items.splice(ix, 1); render(); }})])]);
         })),
         h('button', {type:'button', class:'ghost', text:'+ Zutat', onclick: function(){ e.items.push({n: '', m: null, u: '', q: 1}); render(); var f = $('rce-n-' + (e.items.length - 1)); if (f) f.focus(); }}),
-        h('button', {type:'submit', text:'Speichern'})])])]);
+        h('button', {type:'submit', text:'Speichern'})])]);
   }
   function recipeList(l){
     var rs = l.recipes || {}, ids = Object.keys(rs).sort(function(a, b){ return rs[a].t.localeCompare(rs[b].t, 'de'); });
@@ -2194,9 +2196,8 @@
   function aisleSheet(l){
     var e = aisleEdit, close = function(){ aisleEdit = null; render(); };
     var move = function(ix, d){ var j = ix + d; if (j < 0 || j >= e.order.length) return; var x = e.order[ix]; e.order[ix] = e.order[j]; e.order[j] = x; render(); };
-    return h('div', null, [h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Reihenfolge im Laden'}, [h('div', {class:'add'}, [
-        h('div', {class:'sheethead'}, [h('h3', {text:'Reihenfolge: ' + e.name}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
+    return sheetBox(close, 'Reihenfolge im Laden', [h('div', {class:'add'}, [
+        sheetHead('Reihenfolge: ' + e.name, close),
         h('p', {class:'hint', text: e.key === 'all' ? 'So, wie du durch den Laden gehst. Gilt für alle Geschäfte ohne eigene Reihenfolge.' : 'So, wie du durch dieses Geschäft gehst. Ohne Einkaufsfilter gilt die allgemeine Reihenfolge.'}),
         h('ul', {class:'blist aisles', 'data-sbox':'aisle', 'data-box':'a'}, e.order.map(function(c, ix){
           return h('li', {'data-sort':'aisle', 'data-key': c}, [h('div', {class:'aislerow'}, [sortGrip('aisle', function(k, b, bef){ moveBefore(e.order, k, bef); render(); }),
@@ -2207,7 +2208,7 @@
         h('div', {class:'row'}, [(l.aisles || {})[e.key] ? h('button', {type:'button', class:'ghost', text:'Zurücksetzen', onclick: function(){
             delete l.aisles[e.key]; var p = {}; p['aisles.' + e.key] = DEL; push(l, p); aisleEdit = null; changed('Reihenfolge zurückgesetzt'); }}) : null,
           h('button', {type:'button', text:'Speichern', onclick: function(){
-            l.aisles = l.aisles || {}; l.aisles[e.key] = e.order.slice(); var p = {}; p['aisles.' + e.key] = l.aisles[e.key]; push(l, p); aisleEdit = null; changed('Reihenfolge gespeichert'); }})])])])]);
+            l.aisles = l.aisles || {}; l.aisles[e.key] = e.order.slice(); var p = {}; p['aisles.' + e.key] = l.aisles[e.key]; push(l, p); aisleEdit = null; changed('Reihenfolge gespeichert'); }})])])]);
   }
   // Categories without AI: keywords per default category; the longest keyword in the name wins.
   // Keywords up to 3 letters count only as a whole word ("eis" must not hit "Reis").
@@ -2386,9 +2387,8 @@
       } else togglePick(l, {n: c.n, g: c.g, p: c.p});
       varPick = null; changed();
     };
-    return h('div', null, [h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Sorte wählen'}, [
-        h('div', {class:'sheethead'}, [h('h3', {text: it ? 'Welche Sorte war es?' : varPick.pr}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
+    return sheetBox(close, 'Sorte wählen', [
+        sheetHead(it ? 'Welche Sorte war es?' : varPick.pr, close),
         h('div', {class:'varlist'}, vs.map(function(c){
           var on = !it && !!openItem(l, c.n);
           return h('button', {type:'button', class:'varbtn' + (on ? ' on' : ''), onclick: function(){ pick(c); }}, [h('span', {class:'vn', text: c.n}),
@@ -2397,7 +2397,7 @@
         })),
         h('button', {type:'button', class:'varbtn gen', onclick: function(){
           if (it){ it.d = true; pushItem(l, it); varPick = null; changed(); } else { varPick = null; addGeneric(l, vs[0] ? vs[0].pr : ''); }
-        }}, [h('span', {class:'vn', text: it ? 'Ohne Sorte abhaken' : 'Egal welche Sorte'})])])]);
+        }}, [h('span', {class:'vn', text: it ? 'Ohne Sorte abhaken' : 'Egal welche Sorte'})])]);
   }
   function setCat(l, k, v){
     var c = l.catalog[k]; c.cat = v;
@@ -2419,9 +2419,8 @@
       prodPick = null;
       if (n){ push(l, p); changed(); toast(n + ' Sorten verknüpft'); } else render();
     };
-    return h('div', null, [h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Sorten zusammenfassen'}, [h('div', {class:'add'}, [
-        h('div', {class:'sheethead'}, [h('h3', {text:'Sorten zusammenfassen'}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
+    return sheetBox(close, 'Sorten zusammenfassen', [h('div', {class:'add'}, [
+        sheetHead('Sorten zusammenfassen', close),
         h('p', {class:'hint', text: gs.length ? 'Ohne KI gefunden – Produktname änderbar, abwählen, was nicht dazugehört:' : 'Ohne KI nichts gefunden.'}),
         h('div', {class:'catpick'}, [].concat.apply([], gs.map(function(g, gi){
           return [h('input', {class:'prodname', value: g.n, maxlength:'40', 'aria-label':'Produktname', oninput: function(e){ g.n = e.target.value; }}),
@@ -2437,7 +2436,7 @@
           if (gs.length) apply(); else prodPick = null;
           var b = e.target; b.disabled = true; b.textContent = 'KI fasst zusammen …';
           autoProd(l).then(function(n){ toast(n ? n + ' Artikel von der KI verknüpft' : 'KI hat nichts gefunden'); render(); }, function(err){ toast('Nicht zusammengefasst (' + aiErr(err) + ')'); render(); });
-        }}) : null])])]);
+        }}) : null])]);
   }
   var catPick = null;    // {l, keys}: the articles of one "einsortieren" run; unknown ones on top, the sorted ones below to check
   function catPickSheet(l){
@@ -2449,16 +2448,15 @@
       return h('label', {class:'catpickrow'}, [h('span', {text: cat[k].n}), h('select', {class:'catsel', 'aria-label':'Kategorie von ' + cat[k].n, onchange: function(e){ setCat(l, k, e.target.value); }},
         [h('option', {value:'', text:'Kategorie …'})].concat(cats.map(function(x){ return h('option', {value: x, text: x, selected: cat[k].cat === x}); })))]);
     };
-    return h('div', null, [h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Kategorien zuordnen'}, [h('div', {class:'add'}, [
-        h('div', {class:'sheethead'}, [h('h3', {text:'Einsortieren'}), h('button', {type:'button', class:'ghost', text:'Fertig', onclick: close})]),
+    return sheetBox(close, 'Kategorien zuordnen', [h('div', {class:'add'}, [
+        sheetHead('Einsortieren', close, 'Fertig'),
         h('div', {class:'catpick'}, (open.length ? [h('h4', {text: open.length + ' unbekannt'})].concat(open.map(rowOf)) : [])
           .concat(done.length ? [h('h4', {text: done.length + ' einsortiert – bei Bedarf ändern'})].concat(done.map(rowOf)) : [])),
         open.length && RECAPTCHA_KEY ? h('button', {type:'button', text:'Unbekannte mit KI einsortieren (' + open.length + ')', onclick: function(e){
           e.target.disabled = true; e.target.textContent = 'KI sortiert ein …';
           autoCat(l, open).then(function(n){ toast(n + ' von ' + open.length + ' einsortiert'); render(); },
             function(err){ toast('Nicht einsortiert (' + aiErr(err) + ')'); render(); });
-        }}) : null])])]);
+        }}) : null])]);
   }
   function homeOn(l){ return rem(l) && !!homeView[l.id]; }
   function recOn(l){ return rem(l) && homeView[l.id] === 'rec'; }
@@ -2771,10 +2769,9 @@
     }
     var tog = h('button', {type:'button', class:'ghost catai', text: compact ? 'Ausführliche Liste' : 'Kompakte Liste', onclick: function(){ lsSet(KEY + ':homecompact', compact ? '0' : '1'); render(); }});
     if (homeEdit && !cat[homeEdit]) homeEdit = null;
-    var sheet = homeEdit ? h('div', null, [h('div', {class:'backdrop', onclick: function(){ homeEdit = null; render(); }}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label': cat[homeEdit].n}, [h('div', {class:'add'}, [
-        h('div', {class:'sheethead'}, [h('h3', {text: cat[homeEdit].n}), h('button', {type:'button', class:'ghost', text:'Fertig', onclick: function(){ homeEdit = null; render(); }})]),
-        h('div', {class:'list'}, [homeRow(homeEdit, false)])])])]) : null;
+    var sheet = homeEdit ? sheetBox(function(){ homeEdit = null; render(); }, cat[homeEdit].n, [h('div', {class:'add'}, [
+        sheetHead(cat[homeEdit].n, function(){ homeEdit = null; render(); }, 'Fertig'),
+        h('div', {class:'list'}, [homeRow(homeEdit, false)])])]) : null;
     return top.concat([h('datalist', {id:'prod-names'}, prodNames.map(function(n){ return h('option', {value: n}); }))], [h('div', {class:'groups'}, sections)], [tog, add, sheet, catPick && catPick.l === l ? catPickSheet(l) : null, prodPick && prodPick.l === l ? prodPickSheet(l) : null]);
   }
   // ---------- Barcode: live camera + BarcodeDetector, name from Open Food Facts, then the prefilled + sheet
@@ -2827,11 +2824,10 @@
   }
   function scannerSheet(){
     var close = function(){ stopScanner(); render(); };
-    return h('div', null, [h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet scansheet', role:'dialog', 'aria-label': scanner.join ? 'QR-Code scannen' : 'Barcode scannen'}, [
-        h('div', {class:'sheethead'}, [h('h3', {text: scanner.join ? 'QR-Code scannen' : 'Barcode scannen'}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
+    return sheetBox(close, scanner.join ? 'QR-Code scannen' : 'Barcode scannen', [
+        sheetHead(scanner.join ? 'QR-Code scannen' : 'Barcode scannen', close),
         h('div', {class:'scanframe'}, [h('video', {id:'scan-video', playsinline: true, muted: true, autoplay: true})]),
-        h('p', {class:'hint', text: scanner.msg})])]);
+        h('p', {class:'hint', text: scanner.msg})], 'scansheet');
   }
   function aiTools(){
     var l = cur(), k = kind(l), on = function(c){ return k.tools.indexOf(c) >= 0; };
@@ -2884,11 +2880,9 @@
           SR ? micBtn('Diktieren', function(){ dictate(function(t){ aiText = (aiText ? aiText + ', ' : '') + t; aiRead(l, null); }); }) : null]),
         h('button', {type:'submit', text:'Auslesen'})].concat(recipeList(l));
     }
-    return h('div', null, [
-      h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Mit KI hinzufügen'}, [
+    return sheetBox(close, 'Mit KI hinzufügen', [
         h('form', {class:'add', onsubmit: function(e){ e.preventDefault(); if (a.items) aiApply(l); else aiRead(l, null); }},
-          [h('div', {class:'sheethead'}, [h('h3', {text:'Mit KI hinzufügen'}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})])].concat(body))])]);
+          [sheetHead('Mit KI hinzufügen', close)].concat(body))]);
   }
   function recipeSave(l, a){
     if (a.saved) return h('p', {class:'hint', text:'Als Rezept „' + a.saved + '“ gespeichert.'});
@@ -3074,9 +3068,7 @@
       scan && scan.err ? h('p', {class:'hint', text: scan.err}) : null,
       scan && scan.lines ? h('p', {class:'hint', text: lines.length + ' Artikel erkannt' + (scan.shop ? ' (' + scan.shop + ')' : '') + ' – bitte kurz prüfen.'}) : null]);
     if (scanBox && !rows.length && !(scan && scan.busy)) scanBox.appendChild(h('p', {class:'hint', text:'Noch nichts abgehakt – fotografiere die Rechnung, dann ergänzt die KI die Einträge.'}));
-    return h('div', null, [
-      h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Einkauf abrechnen'}, [
+    return sheetBox(close, 'Einkauf abrechnen', [
         h('form', {class:'add bill', onsubmit: function(e){
           e.preventDefault();
           if (scan && scan.busy) return;
@@ -3122,7 +3114,7 @@
           if (rf && at) addFile(l, at, rf);
           changed(); toast('Beleg gespeichert – ' + money(total) + ', offen bis bezahlt');
         }}, [
-          h('div', {class:'sheethead'}, [h('h3', {text:'Einkauf abrechnen'}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
+          sheetHead('Einkauf abrechnen', close),
           scanBox,
           h('label', {class:'blabel', for:'bill-payer', text:'Bezahlt von (an der Kassa)'}), payer, people, hint,
           // "Für" of every line at once: all for the payer, or back to everyone (empty = alle)
@@ -3136,7 +3128,7 @@
           h('ul', {class:'blist'}, rows.map(function(r){ return r.el; })),
           sum,
           h('p', {class:'hint', text:'„Bezahlt von“ = wer an der Kassa bezahlt hat. „Für“ = wer den Artikel übernimmt, leer = alle teilen. Der Beleg bleibt offen, bis die Bezahlung bestätigt ist.'}),
-          h('button', {type:'submit', disabled: !!(scan && scan.busy), text: scan && scan.busy ? 'Warte auf die Rechnung …' : 'Speichern'})])])]);
+          h('button', {type:'submit', disabled: !!(scan && scan.busy), text: scan && scan.busy ? 'Warte auf die Rechnung …' : 'Speichern'})])]);
   }
 
   function costCard(l){
@@ -3338,9 +3330,7 @@
     var n = MOUSE.matches && $('add-name'); if (n) n.focus();
   }
   function addSheet(l){
-    return h('div', null, [
-      h('div', {class:'backdrop', onclick: function(){ adding = null; render(); }}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Eintrag hinzufügen'}, [addForm(l)])]);
+    return sheetBox(function(){ adding = null; render(); }, 'Eintrag hinzufügen', [addForm(l)]);
   }
 
   var ACCEPT = 'image/*,application/pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,.txt,.csv';
@@ -3352,17 +3342,15 @@
       var f = e.target.files && e.target.files[0]; attFor = null; addFile(l, g, f); }});
     var url = h('input', {id:'att-url', inputmode:'url', autocapitalize:'off', placeholder:'https://…', 'aria-label':'Adresse'});
     var nm = h('input', {id:'att-name', placeholder:'Titel (optional)', 'aria-label':'Titel', maxlength:'80'});
-    return h('div', null, [
-      h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Anhang hinzufügen'}, [
+    return sheetBox(close, 'Anhang hinzufügen', [
         h('form', {class:'add', onsubmit: function(e){
           e.preventDefault(); if (!url.value.trim()) return;
           attFor = null; addLink(l, g, url.value, nm.value);
         }}, [
-          h('div', {class:'sheethead'}, [h('h3', {text:'Anhang zu „' + g.t + '“'}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
+          sheetHead('Anhang zu „' + g.t + '“', close),
           h('label', {class:'filepick', for:'att-file', text:'Foto oder Datei wählen'}), file,
           h('p', {class:'hint', text:'oder einen Link anheften:'}),
-          url, nm, h('button', {type:'submit', class:'ghost', text:'Link anheften'})])])]);
+          url, nm, h('button', {type:'submit', class:'ghost', text:'Link anheften'})])]);
   }
 
   function oftenSection(l){
@@ -4778,11 +4766,9 @@
     var i = l.items.filter(function(x){ return x.id === editId; })[0];
     if (!i){ editId = null; return null; }
     var close = function(){ editId = null; render(); };
-    return h('div', null, [
-      h('div', {class:'backdrop', onclick: close}),
-      h('div', {class:'addsheet', role:'dialog', 'aria-label':'Eintrag ändern'}, [
-        h('div', {class:'sheethead'}, [h('h3', {text:'Eintrag ändern'}), h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})]),
-        editForm(l, i)])]);
+    return sheetBox(close, 'Eintrag ändern', [
+        sheetHead('Eintrag ändern', close),
+        editForm(l, i)]);
   }
 
   function fields(l, i, prefix, preG){

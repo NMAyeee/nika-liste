@@ -76,6 +76,8 @@
   - [ ] am PC testen
 - [x] Rezept-Link im Reiter Rezepte: „Von Link lesen“ füllt Name, Portionen, Zutaten; Link bleibt beim Rezept (v189)
   - [ ] am PC testen
+- [x] Code aufgeräumt: Fenster-Gerüst, Foto speichern, Link lesen, Filter, Zahlen/Datum, Zuhause-Ziehen, tote CSS (v190)
+  - [ ] am Handy durchklicken: Fenster öffnen/schließen, Fotos, Filter, Zuhause-Ziehen am PC
 
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
