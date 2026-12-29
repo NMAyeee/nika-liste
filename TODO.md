@@ -62,7 +62,7 @@
 - [x] Code aufgeräumt: Fenster-Gerüst, Foto speichern, Link lesen, Filter, Zahlen/Datum, Zuhause-Ziehen, tote CSS (v190)
   - [ ] am Handy durchklicken: Fenster öffnen/schließen, Fotos, Filter, Zuhause-Ziehen am PC
 - [x] Fix PC-Ziehen: Gruppe auf eine spätere Gruppe (links → rechts), Eintrag am Griff ⠿ löst kein Wischen mehr aus (v191), aus „Später“ zurück in die eigene Gruppe (v192)
-  - [ ] am PC testen
+  - [x] am PC testen
 
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
