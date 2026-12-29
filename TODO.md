@@ -34,26 +34,11 @@
 - [ ] Optional: KI-Vorschläge aus dem Vorrat (Rezeptideen ohne gespeichertes Rezept)
 - [x] Trainingsplan als Listenart: Sätze × Wdh., Gewicht, Dauer, Pausen-Timer, „✓ Fertig“ mit Verlauf (v163)
   - [ ] am Handy testen
-- [x] Knöpfe im +-Fenster pro Listenart (v165)
-  - [x] am Handy testen
 - [x] Texte von Knöpfen und Chips einzeilig (v166)
   - [ ] am Handy prüfen
-- [x] Fix: neue Listen kamen nicht ins Google-Konto (v168/v169)
-  - [x] Handy → Tablet getestet
-- [x] Trainingsplan: Reiter Woche (wie Wochenplan, feste Wochentage pro Trainingstag), Übungen, Verlauf (v170)
-  - [x] am Handy testen
-- [x] Trainingstag einmalig oder jede Woche hinzufügen (v171)
-  - [x] am Handy testen
-- [x] +-Fenster öffnet am Handy ohne Tastatur (v172)
-  - [x] am Handy testen
 - [x] Trainingsplan: Reiter Übungen – Wochenplan – Verlauf, Übungen-Ansicht zum Ansehen/Ändern/Sortieren (v173); eigene Reiter Heute und Übungen (v175)
   - [ ] am Handy testen
-- [x] Liste aus Backup laden behält die Listenart und kommt ins Konto (v176)
 - [ ] Test-Trainingsplan (4 Tage, 35 Übungen) über Backup laden und testen
-- [x] Übungen als kompakte Liste nach Körperregion, Feld Körperregion (v177/v178)
-  - [x] am Handy testen
-- [x] „+ Übung hinzufügen“ oben in Übungen, „Trainingstag anlegen“ im Wochenplan (v179)
-  - [x] am Handy testen
 - [x] Körperregion als Auswahl, Übung ohne Trainingstag anlegen, Zuordnung per „+ Übung …“ im Tag (v180)
   - [ ] am Handy testen
 - [x] Trainingsplan nach Tab-Beschreibung: Heute (tracken, ausblenden/dazu nur heute, Training beenden), Übungen (Foto/Video), Wochenplan (nur planen, Übung in mehreren Tagen), Verlauf mit Diagrammen (v181)
@@ -62,8 +47,6 @@
   - [ ] am Handy testen
 - [x] Heute: einzelne Sätze mit Gewicht, Wdh. und ✓; Foto und Video zusammen; + im Wochenplan mit Trainingstag; Verlauf als ein Diagramm mit Datum, Gewicht und Wdh. (v183)
   - [ ] am Handy testen
-- [x] Heute: ein Satz pro Übung offen, die anderen kompakt; Verlauf mit Kennzahlen (schwerster Satz, Ø Gewicht, Gesamtgewicht, 1RM, Wdh., Sätze) (v184)
-  - [x] am Handy testen
 - [ ] Test-Trainingsplan mit einem Monat Verlauf laden
 ## Trainingsplan Ideen (Brainstorming 2026-12-15)
 - [x] Paket A: Steigerung vorschlagen, Rekorde, Bildschirm an, Aufwärmsätze, Dauer + Notiz pro Training (v185)
@@ -78,6 +61,8 @@
   - [ ] am PC testen
 - [x] Code aufgeräumt: Fenster-Gerüst, Foto speichern, Link lesen, Filter, Zahlen/Datum, Zuhause-Ziehen, tote CSS (v190)
   - [ ] am Handy durchklicken: Fenster öffnen/schließen, Fotos, Filter, Zuhause-Ziehen am PC
+- [x] Fix PC-Ziehen: Gruppe auf eine spätere Gruppe (links → rechts), Eintrag am Griff ⠿ löst kein Wischen mehr aus (v191)
+  - [ ] am PC testen
 
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
@@ -90,6 +75,23 @@
 
 ## Done
 
+- 2026-12-29 Knöpfe im +-Fenster pro Listenart (v165)
+- 2026-12-29 am Handy testen
+- 2026-12-29 Fix: neue Listen kamen nicht ins Google-Konto (v168/v169)
+- 2026-12-29 Handy → Tablet getestet
+- 2026-12-29 Trainingsplan: Reiter Woche (wie Wochenplan, feste Wochentage pro Trainingstag), Übungen, Verlauf (v170)
+- 2026-12-29 am Handy testen
+- 2026-12-29 Trainingstag einmalig oder jede Woche hinzufügen (v171)
+- 2026-12-29 am Handy testen
+- 2026-12-29 +-Fenster öffnet am Handy ohne Tastatur (v172)
+- 2026-12-29 am Handy testen
+- 2026-12-29 Liste aus Backup laden behält die Listenart und kommt ins Konto (v176)
+- 2026-12-29 Übungen als kompakte Liste nach Körperregion, Feld Körperregion (v177/v178)
+- 2026-12-29 am Handy testen
+- 2026-12-29 „+ Übung hinzufügen“ oben in Übungen, „Trainingstag anlegen“ im Wochenplan (v179)
+- 2026-12-29 am Handy testen
+- 2026-12-29 Heute: ein Satz pro Übung offen, die anderen kompakt; Verlauf mit Kennzahlen (schwerster Satz, Ø Gewicht, Gesamtgewicht, 1RM, Wdh., Sätze) (v184)
+- 2026-12-29 am Handy testen
 - 2026-12-15 PC/Tablet-Paket testen (v140): Eingabefeld, Knöpfe beim Überfahren, Ziehen, Mehrfachauswahl, Seitenleisten, Kachel-Leiste
 - 2026-12-15 Zuhause: nach links wischen = Leeren mit Rückgängig, Chip „Wischen nach links“ (v142) – am Handy testen
 - 2026-12-15 Zuhause: Reihenfolge bleibt beim Ändern stehen, „↻ Neu sortieren“ (v143) – am Handy testen

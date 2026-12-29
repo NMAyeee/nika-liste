@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 190;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 191;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -3962,7 +3962,9 @@
         if (d.slice(0, 6) === 'group:'){
           var src = l.groups.filter(function(x){ return x.id === d.slice(6); })[0];
           if (!src || src === g) return;
-          l.groups = l.groups.filter(function(x){ return x !== src; }); l.groups.splice(l.groups.indexOf(g), 0, src);
+          // Dropped on a later group: behind it, else in front of it (a neighbour would not move)
+          var fwd = l.groups.indexOf(src) < l.groups.indexOf(g);
+          l.groups = l.groups.filter(function(x){ return x !== src; }); l.groups.splice(l.groups.indexOf(g) + (fwd ? 1 : 0), 0, src);
           push(l, {groups: groupsDoc(l)}); return changed('Gruppe „' + src.t + '“ verschoben');
         }
         if (d.slice(0, 5) !== 'item:') return;
@@ -4119,9 +4121,9 @@
     var bgr = kind(l).shop ? h('div', {class:'slater', 'aria-hidden':'true'}, [h('span', {text: i.later ? 'Jetzt kaufen' : 'Später'})]) : null;
     var wrap = h('div', {class:'swipe', 'data-id': i.id}, [bg, bgr, el]);
     var set = function(v){ el.style.transform = v ? 'translateX(' + v + 'px)' : ''; };
-    var ptype = '';
+    var ptype = '', down = false;   // down: the press started on the row, not on the grip ⠿ (that one drags natively)
     el.addEventListener('pointerdown', function(e){
-      ptype = e.pointerType;
+      ptype = e.pointerType; down = true;
       if (ptype === 'mouse' && e.button !== 0) return;   // right click: see contextmenu
       x0 = e.clientX; y0 = e.clientY; dx = 0; drag = false; moved = false; eat = false; armed = false; w = el.offsetWidth || 300;
       clearTimeout(timer);
@@ -4164,7 +4166,7 @@
     el.addEventListener('touchmove', function(e){ if (armed || sorting) e.preventDefault(); }, {passive: false});
     el.addEventListener('pointermove', function(e){
       // A mouse or pen also moves without touching (hover): only a drag counts.
-      if (e.pointerType !== 'touch' && !e.buttons) return;
+      if (!down || (e.pointerType !== 'touch' && !e.buttons)) return;
       var mx = e.clientX - x0, my = e.clientY - y0;
       if (sorting){ moveSort(my); return; }
       if (armed){ if (Math.abs(my) > 8){ clearTimeout(later); try { el.setPointerCapture(e.pointerId); } catch(err){} startSort(); moveSort(my); } return; }
@@ -4174,7 +4176,7 @@
       if (drag){ dx = kind(l).shop ? mx : Math.min(0, mx); set(dx); wrap.classList.toggle('right', dx > 0); wrap.classList.toggle('armed', Math.abs(dx) > w * 0.4); }
     });
     var end = function(e){
-      clearTimeout(timer);
+      clearTimeout(timer); down = false;
       if (sorting){ endSort(); return; }
       if (armed){ el.classList.remove('held'); if (e.type === 'pointercancel') armed = false; else later = setTimeout(openEdit, 300); return; }
       if (!drag) return;
