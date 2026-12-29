@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 191;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 192;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -3973,7 +3973,7 @@
           .filter(function(id){ return id !== it.id; });
         var at = before && before.dataset.id !== it.id ? ids.indexOf(before.dataset.id) : -1;
         if (at < 0) ids.push(it.id); else ids.splice(at, 0, it.id);
-        if (it.g !== g.id){ it.g = g.id; it.later = false; pushItem(l, it); }
+        if (it.g !== g.id || it.later){ it.g = g.id; it.later = false; pushItem(l, it); }   // from „Später“ back into its own group, too
         saveOrder(l, ids);
       }};
   }
