@@ -25,44 +25,26 @@
 ## Rezepte (2026-12-07)
 
 ## Ideen 3 (Brainstorming 2026-12-07)
-- [x] Rezept „Gekocht“: Zutaten vom Vorrat abziehen, Artikel und Stück vorher anpassbar (v115)
-  - [ ] am Handy testen
-- [x] Mindestbestand pro Artikel: darunter automatisch auf die Liste (v115)
-  - [ ] am Handy testen
-- [x] Wochenplan: Feiertage und Tage ohne Einkauf markieren, Land in den Einstellungen (v158)
-  - [ ] am Handy testen
+- [ ] Am Handy testen: Rezept „Gekocht“: Zutaten vom Vorrat abziehen, Artikel und Stück vorher anpassbar (v115)
+- [ ] Am Handy testen: Mindestbestand pro Artikel: darunter automatisch auf die Liste (v115)
+- [ ] Am Handy testen: Wochenplan: Feiertage und Tage ohne Einkauf markieren, Land in den Einstellungen (v158)
 - [ ] Optional: KI-Vorschläge aus dem Vorrat (Rezeptideen ohne gespeichertes Rezept)
-- [x] Trainingsplan als Listenart: Sätze × Wdh., Gewicht, Dauer, Pausen-Timer, „✓ Fertig“ mit Verlauf (v163)
-  - [ ] am Handy testen
-- [x] Texte von Knöpfen und Chips einzeilig (v166)
-  - [ ] am Handy prüfen
-- [x] Trainingsplan: Reiter Übungen – Wochenplan – Verlauf, Übungen-Ansicht zum Ansehen/Ändern/Sortieren (v173); eigene Reiter Heute und Übungen (v175)
-  - [ ] am Handy testen
+- [ ] Am Handy testen: Trainingsplan als Listenart: Sätze × Wdh., Gewicht, Dauer, Pausen-Timer, „✓ Fertig“ mit Verlauf (v163)
+- [ ] Am Handy prüfen: Texte von Knöpfen und Chips einzeilig (v166)
+- [ ] Am Handy testen: Trainingsplan: Reiter Übungen – Wochenplan – Verlauf, Übungen-Ansicht zum Ansehen/Ändern/Sortieren (v173); eigene Reiter Heute und Übungen (v175)
 - [ ] Test-Trainingsplan (4 Tage, 35 Übungen) über Backup laden und testen
-- [x] Körperregion als Auswahl, Übung ohne Trainingstag anlegen, Zuordnung per „+ Übung …“ im Tag (v180)
-  - [ ] am Handy testen
-- [x] Trainingsplan nach Tab-Beschreibung: Heute (tracken, ausblenden/dazu nur heute, Training beenden), Übungen (Foto/Video), Wochenplan (nur planen, Übung in mehreren Tagen), Verlauf mit Diagrammen (v181)
-  - [ ] am Handy testen
-- [x] Feedback: Einblenden, Sätze −/+, „Letztes Mal“, Übungs-Fenster ohne Werte, Wochenplan mit letzten Werten und neuem Layout, neuer Trainingstag im Tag (v182)
-  - [ ] am Handy testen
-- [x] Heute: einzelne Sätze mit Gewicht, Wdh. und ✓; Foto und Video zusammen; + im Wochenplan mit Trainingstag; Verlauf als ein Diagramm mit Datum, Gewicht und Wdh. (v183)
-  - [ ] am Handy testen
+- [ ] Am Handy testen: Körperregion als Auswahl, Übung ohne Trainingstag anlegen, Zuordnung per „+ Übung …“ im Tag (v180)
+- [ ] Am Handy testen: Trainingsplan nach Tab-Beschreibung: Heute (tracken, ausblenden/dazu nur heute, Training beenden), Übungen (Foto/Video), Wochenplan (nur planen, Übung in mehreren Tagen), Verlauf mit Diagrammen (v181)
+- [ ] Am Handy testen: Feedback: Einblenden, Sätze −/+, „Letztes Mal“, Übungs-Fenster ohne Werte, Wochenplan mit letzten Werten und neuem Layout, neuer Trainingstag im Tag (v182)
+- [ ] Am Handy testen: Heute: einzelne Sätze mit Gewicht, Wdh. und ✓; Foto und Video zusammen; + im Wochenplan mit Trainingstag; Verlauf als ein Diagramm mit Datum, Gewicht und Wdh. (v183)
 - [ ] Test-Trainingsplan mit einem Monat Verlauf laden
 ## Trainingsplan Ideen (Brainstorming 2026-12-15)
-- [x] Paket A: Steigerung vorschlagen, Rekorde, Bildschirm an, Aufwärmsätze, Dauer + Notiz pro Training (v185)
-  - [ ] am Handy testen
-- [x] Paket B: Supersätze, Woche übernehmen/aussetzen, fertige Pläne, Erinnerung an Trainingstagen (v186)
-  - [ ] am Handy testen
-- [x] Paket C: Sätze pro Körperregion, Kalender + Serie, Körpergewicht und Maße, Export CSV (v187)
-  - [ ] am Handy testen
-- [x] Rezept-Link am PC: Link ins KI-Feld einfügen liest die Seite wie beim Teilen (v188)
-  - [ ] am PC testen
-- [x] Rezept-Link im Reiter Rezepte: „Von Link lesen“ füllt Name, Portionen, Zutaten; Link bleibt beim Rezept (v189)
-  - [ ] am PC testen
-- [x] Code aufgeräumt: Fenster-Gerüst, Foto speichern, Link lesen, Filter, Zahlen/Datum, Zuhause-Ziehen, tote CSS (v190)
-  - [ ] am Handy durchklicken: Fenster öffnen/schließen, Fotos, Filter, Zuhause-Ziehen am PC
-- [x] Fix PC-Ziehen: Gruppe auf eine spätere Gruppe (links → rechts), Eintrag am Griff ⠿ löst kein Wischen mehr aus (v191), aus „Später“ zurück in die eigene Gruppe (v192)
-  - [x] am PC testen
+- [ ] Am Handy testen: Paket A: Steigerung vorschlagen, Rekorde, Bildschirm an, Aufwärmsätze, Dauer + Notiz pro Training (v185)
+- [ ] Am Handy testen: Paket B: Supersätze, Woche übernehmen/aussetzen, fertige Pläne, Erinnerung an Trainingstagen (v186)
+- [ ] Am Handy testen: Paket C: Sätze pro Körperregion, Kalender + Serie, Körpergewicht und Maße, Export CSV (v187)
+- [ ] Am PC testen: Rezept-Link am PC: Link ins KI-Feld einfügen liest die Seite wie beim Teilen (v188)
+- [ ] Am PC testen: Rezept-Link im Reiter Rezepte: „Von Link lesen“ füllt Name, Portionen, Zutaten; Link bleibt beim Rezept (v189)
+- [ ] Code aufgeräumt (v190) am Handy durchklicken: Fenster öffnen/schließen, Fotos, Filter, Rezept-Links, Zahlen (Ziehen am PC getestet)
 
 - [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
@@ -75,6 +57,8 @@
 
 ## Done
 
+- 2026-12-29 Fix PC-Ziehen: Gruppe auf eine spätere Gruppe (links → rechts), Eintrag am Griff ⠿ löst kein Wischen mehr aus (v191), aus „Später“ zurück in die eigene Gruppe (v192)
+- 2026-12-29 am PC testen
 - 2026-12-29 Knöpfe im +-Fenster pro Listenart (v165)
 - 2026-12-29 am Handy testen
 - 2026-12-29 Fix: neue Listen kamen nicht ins Google-Konto (v168/v169)
