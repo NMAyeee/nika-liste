@@ -8,15 +8,15 @@
 
 ## Ideen (Brainstorming 2026-12-04)
 
-- [ ] Sync später: Gruppen einzeln speichern (2), alle Listen über verbundene Handys + Cloud-Sicherung (3), Link erneuern (4), alte Belege auslagern (5), Persönliches syncen (7)
+- [ ] [P3] Sync später: Gruppen einzeln speichern (2), alle Listen über verbundene Handys + Cloud-Sicherung (3), Link erneuern (4), alte Belege auslagern (5), Persönliches syncen (7)
 
 ## Konto und Verbinden (2026-12-07)
-- [ ] v84 am Handy testen: Schalter „Mit … teilen“, doppelte Liste am zweiten Handy aufräumen
-- [ ] Verbinden per Code am Handy testen (beide Handys + PC) (v86)
-- [ ] QR-Code scannen testen: Screenshot am PC mit der App scannen oder zweites Handy (v87)
+- [ ] [P2] v84 am Handy testen: Schalter „Mit … teilen“, doppelte Liste am zweiten Handy aufräumen
+- [ ] [P2] Verbinden per Code am Handy testen (beide Handys + PC) (v86)
+- [ ] [P2] QR-Code scannen testen: Screenshot am PC mit der App scannen oder zweites Handy (v87)
 
 ## Ideen 2 (Brainstorming 2026-12-04)
-- [ ] Paket D am Handy testen: Verlauf, Vorlagen, Archiv (v71)
+- [ ] [P3] Paket D am Handy testen: Verlauf, Vorlagen, Archiv (v71)
 
 ## KI im Hintergrund (2026-12-07)
 
@@ -25,35 +25,36 @@
 ## Rezepte (2026-12-07)
 
 ## Ideen 3 (Brainstorming 2026-12-07)
-- [ ] Am Handy testen: Rezept „Gekocht“: Zutaten vom Vorrat abziehen, Artikel und Stück vorher anpassbar (v115)
-- [ ] Am Handy testen: Mindestbestand pro Artikel: darunter automatisch auf die Liste (v115)
-- [ ] Am Handy testen: Wochenplan: Feiertage und Tage ohne Einkauf markieren, Land in den Einstellungen (v158)
-- [ ] Optional: KI-Vorschläge aus dem Vorrat (Rezeptideen ohne gespeichertes Rezept)
-- [ ] Am Handy testen: Trainingsplan als Listenart: Sätze × Wdh., Gewicht, Dauer, Pausen-Timer, „✓ Fertig“ mit Verlauf (v163)
-- [ ] Am Handy prüfen: Texte von Knöpfen und Chips einzeilig (v166)
-- [ ] Am Handy testen: Trainingsplan: Reiter Übungen – Wochenplan – Verlauf, Übungen-Ansicht zum Ansehen/Ändern/Sortieren (v173); eigene Reiter Heute und Übungen (v175)
-- [ ] Test-Trainingsplan (4 Tage, 35 Übungen) über Backup laden und testen
-- [ ] Am Handy testen: Körperregion als Auswahl, Übung ohne Trainingstag anlegen, Zuordnung per „+ Übung …“ im Tag (v180)
-- [ ] Am Handy testen: Trainingsplan nach Tab-Beschreibung: Heute (tracken, ausblenden/dazu nur heute, Training beenden), Übungen (Foto/Video), Wochenplan (nur planen, Übung in mehreren Tagen), Verlauf mit Diagrammen (v181)
-- [ ] Am Handy testen: Feedback: Einblenden, Sätze −/+, „Letztes Mal“, Übungs-Fenster ohne Werte, Wochenplan mit letzten Werten und neuem Layout, neuer Trainingstag im Tag (v182)
-- [ ] Am Handy testen: Heute: einzelne Sätze mit Gewicht, Wdh. und ✓; Foto und Video zusammen; + im Wochenplan mit Trainingstag; Verlauf als ein Diagramm mit Datum, Gewicht und Wdh. (v183)
-- [ ] Test-Trainingsplan mit einem Monat Verlauf laden
+- [ ] [P3] Am Handy testen: Rezept „Gekocht“: Zutaten vom Vorrat abziehen, Artikel und Stück vorher anpassbar (v115)
+- [ ] [P3] Am Handy testen: Mindestbestand pro Artikel: darunter automatisch auf die Liste (v115)
+- [ ] [P3] Am Handy testen: Wochenplan: Feiertage und Tage ohne Einkauf markieren, Land in den Einstellungen (v158)
+- [ ] [P3] Optional: KI-Vorschläge aus dem Vorrat (Rezeptideen ohne gespeichertes Rezept)
+- [ ] [P3] Am Handy testen: Trainingsplan als Listenart: Sätze × Wdh., Gewicht, Dauer, Pausen-Timer, „✓ Fertig“ mit Verlauf (v163)
+- [ ] [P3] Am Handy prüfen: Texte von Knöpfen und Chips einzeilig (v166)
+- [ ] [P3] Am Handy testen: Trainingsplan: Reiter Übungen – Wochenplan – Verlauf, Übungen-Ansicht zum Ansehen/Ändern/Sortieren (v173); eigene Reiter Heute und Übungen (v175)
+- [ ] [P3] Test-Trainingsplan (4 Tage, 35 Übungen) über Backup laden und testen
+- [ ] [P3] Am Handy testen: Körperregion als Auswahl, Übung ohne Trainingstag anlegen, Zuordnung per „+ Übung …“ im Tag (v180)
+- [ ] [P3] Am Handy testen: Trainingsplan nach Tab-Beschreibung: Heute (tracken, ausblenden/dazu nur heute, Training beenden), Übungen (Foto/Video), Wochenplan (nur planen, Übung in mehreren Tagen), Verlauf mit Diagrammen (v181)
+- [ ] [P2] Am Handy testen: Feedback: Einblenden, Sätze −/+, „Letztes Mal“, Übungs-Fenster ohne Werte, Wochenplan mit letzten Werten und neuem Layout, neuer Trainingstag im Tag (v182)
+- [ ] [P2] Am Handy testen: Heute: einzelne Sätze mit Gewicht, Wdh. und ✓; Foto und Video zusammen; + im Wochenplan mit Trainingstag; Verlauf als ein Diagramm mit Datum, Gewicht und Wdh. (v183)
+- [ ] [P3] Test-Trainingsplan mit einem Monat Verlauf laden
 ## Trainingsplan Ideen (Brainstorming 2026-12-15)
-- [ ] Am Handy testen: Paket A: Steigerung vorschlagen, Rekorde, Bildschirm an, Aufwärmsätze, Dauer + Notiz pro Training (v185)
-- [ ] Am Handy testen: Paket B: Supersätze, Woche übernehmen/aussetzen, fertige Pläne, Erinnerung an Trainingstagen (v186)
-- [ ] Am Handy testen: Paket C: Sätze pro Körperregion, Kalender + Serie, Körpergewicht und Maße, Export CSV (v187)
-- [ ] Am PC testen: Rezept-Link am PC: Link ins KI-Feld einfügen liest die Seite wie beim Teilen (v188)
-- [ ] Am PC testen: Rezept-Link im Reiter Rezepte: „Von Link lesen“ füllt Name, Portionen, Zutaten; Link bleibt beim Rezept (v189)
-- [ ] Code aufgeräumt (v190) am Handy durchklicken: Fenster öffnen/schließen, Fotos, Filter, Rezept-Links, Zahlen (Ziehen am PC getestet)
+- [ ] [P3] Am Handy testen: Paket A: Steigerung vorschlagen, Rekorde, Bildschirm an, Aufwärmsätze, Dauer + Notiz pro Training (v185)
+- [ ] [P3] Am Handy testen: Paket B: Supersätze, Woche übernehmen/aussetzen, fertige Pläne, Erinnerung an Trainingstagen (v186)
+- [ ] [P3] Am Handy testen: Paket C: Sätze pro Körperregion, Kalender + Serie, Körpergewicht und Maße, Export CSV (v187)
+- [ ] [P3] Am PC testen: Rezept-Link am PC: Link ins KI-Feld einfügen liest die Seite wie beim Teilen (v188)
+- [ ] [P3] Am PC testen: Rezept-Link im Reiter Rezepte: „Von Link lesen“ füllt Name, Portionen, Zutaten; Link bleibt beim Rezept (v189)
+- [ ] [P1] Code aufgeräumt (v190) am Handy durchklicken: Fenster öffnen/schließen, Fotos, Filter, Rezept-Links, Zahlen (Ziehen am PC getestet)
+- [ ] [P1] Am Handy testen (v193): Gewicht tippen und direkt ✓ (Satz abgehakt, Pause läuft); kg → Wdh. ohne Neu-Tippen; Häkchen/Felder in Rezept-Vorschau und Abrechnen (am PC getestet)
 
-- [ ] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
-- [ ] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
+- [ ] [P3] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
+- [ ] [P3] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
 
 ## Idee: kommerzielle Nutzung (2026-12-07)
-- [ ] KI-Abo (z. B. 1–2 €/Monat, Play Store oder Stripe), ca. 1 Cent pro KI-Anfrage
-- [ ] Limit pro Nutzer (z. B. 30 KI-Anfragen/Monat gratis) über eigene Cloud Function, die pro Konto zählt
-- [ ] Optional: eigener API-Schlüssel für Technikaffine; Chrome Gemini Nano (on-device) prüfen
-- [ ] Datenschutzerklärung, Hinweis „Fotos gehen an Google“
+- [ ] [P3] KI-Abo (z. B. 1–2 €/Monat, Play Store oder Stripe), ca. 1 Cent pro KI-Anfrage
+- [ ] [P3] Limit pro Nutzer (z. B. 30 KI-Anfragen/Monat gratis) über eigene Cloud Function, die pro Konto zählt
+- [ ] [P3] Optional: eigener API-Schlüssel für Technikaffine; Chrome Gemini Nano (on-device) prüfen
+- [ ] [P3] Datenschutzerklärung, Hinweis „Fotos gehen an Google“
 
 ## Done
 

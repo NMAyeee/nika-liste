@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 192;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 193;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -990,8 +990,14 @@
     if (a && $('root').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox') pendingRender = true;
     else render();
   }
+  // With the mouse, focus leaves on press: wait for the release so the click still reaches the button.
+  var pointerDown = false;
+  function flushRender(){ if (pendingRender && !pointerDown){ pendingRender = false; requestRender(); } }
+  document.addEventListener('pointerdown', function(){ pointerDown = true; }, true);
+  document.addEventListener('pointerup', function(){ pointerDown = false; if (pendingRender) setTimeout(flushRender, 0); }, true);
+  document.addEventListener('pointercancel', function(){ pointerDown = false; }, true);
   document.addEventListener('focusout', function(){
-    if (pendingRender) setTimeout(function(){ if (pendingRender){ pendingRender = false; requestRender(); } }, 0);
+    if (pendingRender) setTimeout(flushRender, 0);
   });
 
   function h(tag, attrs, kids){
@@ -5104,7 +5110,11 @@
     status = save() ? (msg || '') : 'Speichern nicht möglich – Speicher voll oder gesperrt.';
     if (fb) subscribeAll();
     else if (data.space || data.lists.some(function(x){ return x.shared; })) initFirebase();
-    render();
+    // A typed value is saved on "change" (leaving the field): re-render after the next field or tap, not in between.
+    var ev = window.event, t = ev && ev.type === 'change' && ev.target;
+    if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/^(checkbox|radio|file)$/.test(t.type)))){
+      pendingRender = true; if (!pointerDown) setTimeout(flushRender, 0);
+    } else render();
   }
 
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
