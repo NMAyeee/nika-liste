@@ -44,8 +44,8 @@
 - [ ] [P3] Am Handy testen: Paket C: Sätze pro Körperregion, Kalender + Serie, Körpergewicht und Maße, Export CSV (v187)
 - [ ] [P3] Am PC testen: Rezept-Link am PC: Link ins KI-Feld einfügen liest die Seite wie beim Teilen (v188)
 - [ ] [P3] Am PC testen: Rezept-Link im Reiter Rezepte: „Von Link lesen“ füllt Name, Portionen, Zutaten; Link bleibt beim Rezept (v189)
-- [ ] [P1] Code aufgeräumt (v190) am Handy durchklicken: Fenster öffnen/schließen, Fotos, Filter, Rezept-Links, Zahlen (Ziehen am PC getestet)
-- [ ] [P1] Am Handy testen (v193): Gewicht tippen und direkt ✓ (Satz abgehakt, Pause läuft); kg → Wdh. ohne Neu-Tippen; Häkchen/Felder in Rezept-Vorschau und Abrechnen (am PC getestet)
+- [ ] [P1] Am echten Handy testen (v190/v193): Fotos und Anhänge, Rezept-Links, Wischen und Tippen mit dem Finger, Tastatur (Fenster, Filter, Zahlen, Satz-Felder, Abrechnen in Handy-Breite in Chrome getestet)
+- [ ] [P2] Am Handy prüfen: offene Satz-Zeile passt in die Karte, bei schmalem Handy ✓ und × in zweiter Zeile (v194)
 
 - [ ] [P3] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] [P3] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy

@@ -459,10 +459,10 @@ button.addtop{display:block;width:100%;margin:8px 0 4px;padding:11px;border-radi
 .tghead .twhen{flex:none}
 .thidden{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--line);font:700 12px "Nunito Sans",system-ui,sans-serif;color:var(--muted)}
 .tmedia{flex:none;display:inline-flex;gap:6px;align-items:center}
-.tfields{flex-direction:column;align-items:stretch;gap:6px}
+.tfields{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px}
 .tset{display:flex;align-items:center;gap:6px;font:700 12px "Nunito Sans",system-ui,sans-serif;color:var(--muted)}
 .tset .tsn{flex:none;width:18px;text-align:right;color:var(--ink)}
-.tset input{width:64px;font:700 15px "Nunito Sans",system-ui,sans-serif;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.tset input{flex:1 1 48px;min-width:48px;max-width:64px;font:700 15px "Nunito Sans",system-ui,sans-serif;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .tset .tsok{flex:none;width:36px;height:34px;margin-left:auto;border-radius:8px;border:1.5px solid var(--ok);background:var(--surface);color:var(--ok);font:800 16px/1 system-ui,sans-serif;cursor:pointer}
 .tset .tsok[aria-pressed="true"]{background:var(--ok);color:#fff}
 .tset.done input{opacity:.6}
@@ -471,7 +471,7 @@ button.taddset{align-self:flex-start;padding:6px 12px;border-radius:999px;font:8
 .tset.tsc span:nth-child(2){flex:1;min-width:0}
 .tset.tsc .tsmark{flex:none;color:var(--muted)}
 .tset.tsc.done .tsmark{color:var(--ok)}
-.tset.tsopen{padding:6px 8px;border:2px solid var(--accent);border-radius:10px;background:var(--accent-soft)}
+.tset.tsopen{flex-wrap:wrap;padding:6px 8px;border:2px solid var(--accent);border-radius:10px;background:var(--accent-soft)}
 .tmetrics{padding:6px 12px 0}
 .tset .tswarm{flex:none;width:30px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 .tset .tswarm[aria-pressed="true"]{background:var(--warn);border-color:var(--warn);color:#fff}
