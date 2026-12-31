@@ -770,6 +770,12 @@ form.add .duerow.three input[type="time"]{width:100%}
 section.dropon{outline:2px dashed var(--accent);outline-offset:4px;border-radius:12px}
 section.emptycat{display:none}
 body.homedrag section.emptycat{display:block}
+input[list],input[data-combo]{padding-right:30px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238A94A3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 10px center !important;background-size:12px 8px !important}
+input[list]::-webkit-calendar-picker-indicator,input[data-combo]::-webkit-calendar-picker-indicator{display:none !important}
+.combomenu{position:fixed;z-index:80;overflow-y:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;max-width:calc(100vw - 8px)}
+.combomenu button{display:block;width:100%;text-align:left;font:inherit;font-size:15px;padding:10px 12px;border:0;border-radius:6px;background:none;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.combomenu button:hover{background:var(--bg)}
+.combonone{padding:10px 12px;color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>

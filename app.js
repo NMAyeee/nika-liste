@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 194;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 195;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -1000,6 +1000,57 @@
     if (pendingRender) setTimeout(flushRender, 0);
   });
 
+  // Suggestion fields: the native datalist has no arrow on phones and hides options once a value is set, so
+  // input[list] gets an own menu – ▾ at the right edge shows all options, typing shows the matching ones.
+  var combo = null;
+  function comboOf(inp){
+    if (inp.hasAttribute('list')){ inp.setAttribute('data-combo', inp.getAttribute('list')); inp.removeAttribute('list'); }
+    return inp.getAttribute('data-combo');
+  }
+  function closeCombo(){ if (combo){ combo.menu.remove(); combo = null; } }
+  function placeCombo(){
+    if (!combo) return;
+    if (!document.body.contains(combo.inp)){ closeCombo(); return; }
+    var r = combo.inp.getBoundingClientRect(), vh = window.innerHeight, m = combo.menu.style;
+    var up = vh - r.bottom < 200 && r.top > vh - r.bottom;
+    m.left = Math.max(4, Math.min(r.left, window.innerWidth - Math.max(r.width, 160) - 4)) + 'px';
+    m.minWidth = r.width + 'px';
+    m.top = up ? '' : r.bottom + 2 + 'px'; m.bottom = up ? vh - r.top + 2 + 'px' : '';
+    m.maxHeight = Math.max(120, Math.min(320, (up ? r.top : vh - r.bottom) - 12)) + 'px';
+  }
+  function openCombo(inp, all){
+    var dl = document.getElementById(comboOf(inp)), q = all ? '' : inp.value.trim().toLowerCase();
+    var vals = dl ? Array.prototype.map.call(dl.options, function(o){ return o.value; }) : [];
+    if (q) vals = vals.filter(function(v){ return v.toLowerCase().indexOf(q) >= 0 && v.toLowerCase() !== q; });
+    closeCombo();
+    if (!vals.length && !all) return;
+    var menu = h('div', {class:'combomenu', role:'listbox'}, vals.length ? vals.slice(0, 100).map(function(v){
+      return h('button', {type:'button', role:'option', text: v, onpointerdown: function(e){ e.preventDefault(); },
+        onclick: function(){
+          closeCombo(); inp.value = v;
+          inp.dispatchEvent(new Event('input', {bubbles: true})); inp.dispatchEvent(new Event('change', {bubbles: true}));
+        }});
+    }) : [h('div', {class:'combonone', text:'Noch keine Vorschläge'})]);
+    document.body.appendChild(menu);
+    combo = {inp: inp, menu: menu};
+    placeCombo();
+  }
+  document.addEventListener('pointerdown', function(e){
+    var t = e.target;
+    if (combo && combo.menu.contains(t)) return;
+    if (t.tagName === 'INPUT' && (t.hasAttribute('list') || t.hasAttribute('data-combo'))){
+      comboOf(t);
+      var r = t.getBoundingClientRect();
+      if (e.clientX > r.right - 32){ e.preventDefault(); if (combo && combo.inp === t) closeCombo(); else openCombo(t, true); return; }
+    }
+    closeCombo();
+  }, true);
+  document.addEventListener('focusin', function(e){ if (e.target.tagName === 'INPUT' && e.target.hasAttribute('list')) comboOf(e.target); }, true);
+  document.addEventListener('input', function(e){ if (e.isTrusted && e.target.hasAttribute && e.target.hasAttribute('data-combo')) openCombo(e.target, false); }, true);
+  document.addEventListener('keydown', function(e){ if (combo && (e.key === 'Escape' || e.key === 'Enter' || e.key === 'Tab')) closeCombo(); }, true);
+  window.addEventListener('scroll', function(e){ if (combo && !combo.menu.contains(e.target)) placeCombo(); }, true);
+  window.addEventListener('resize', placeCombo);
+
   function h(tag, attrs, kids){
     var el = document.createElement(tag);
     if (attrs) for (var k in attrs){
@@ -1094,16 +1145,46 @@
     return h('span', {class:'trend ' + (diff > 0 ? 'up' : 'down'), text: (diff > 0 ? '+' : '−') + money(Math.abs(diff)) + (since ? ' ggü. ' + new Date(since).toLocaleDateString('de-AT', {day:'2-digit', month:'2-digit'}) : '')});
   }
   function billTotal(b){ return (b.items || []).reduce(function(s, x){ return s + (typeof x.p === 'number' ? x.p * (x.q || 1) : 0); }, 0); }
+  // Shared costs are split between this phone, the list members and the names on open receipts (or this one);
+  // names only found on settled receipts or old expenses no longer take a share.
+  function billPeople(l, b){
+    var seen = {}, out = [];
+    var add = function(n){ n = (n || '').trim(); if (n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()] = 1; out.push(n); } };
+    add(data.nick);
+    Object.keys(l.members || {}).forEach(function(k){ add(l.members[k] && l.members[k].name); });
+    Object.keys(l.bills || {}).map(function(k){ return l.bills[k]; }).filter(function(x){ return x === b || x.open; })
+      .forEach(function(x){ add(x.a); (x.items || []).forEach(function(it){ add(it.w); }); });
+    return out;
+  }
   function billDebts(l, b){
-    var people = payerNames(l), owe = {}, payer = (b.a || '').toLowerCase(), shared = 0;
-    var name = function(n){ return people.filter(function(x){ return x.toLowerCase() === n.toLowerCase(); })[0] || n; };
+    var people = billPeople(l, b), owe = {}, payer = (b.a || '').trim().toLowerCase(), shared = 0;
+    var name = function(n){ n = n.trim(); return people.filter(function(x){ return x.toLowerCase() === n.toLowerCase(); })[0] || n; };
     (b.items || []).forEach(function(x){
-      var c = typeof x.p === 'number' ? x.p * (x.q || 1) : 0;
-      if (!x.w) shared += c;
-      else if (x.w.toLowerCase() !== payer) owe[name(x.w)] = (owe[name(x.w)] || 0) + c;
+      var c = typeof x.p === 'number' ? x.p * (x.q || 1) : 0, w = (x.w || '').trim();
+      if (!w) shared += c;
+      else if (w.toLowerCase() !== payer) owe[name(w)] = (owe[name(w)] || 0) + c;
     });
     if (shared && people.length > 1) people.forEach(function(n){ if (n.toLowerCase() !== payer) owe[n] = (owe[n] || 0) + shared / people.length; });
-    return Object.keys(owe).filter(function(n){ return owe[n] > 0.005; }).map(function(n){ return {from: n, to: b.a, v: owe[n]}; });
+    return Object.keys(owe).filter(function(n){ return owe[n] > 0.005; }).map(function(n){ return {from: n, to: name(b.a || ''), v: owe[n]}; });
+  }
+  // Debts of all open receipts netted per person: who pays whom, as few transfers as possible.
+  function netDebts(debts){
+    var bal = {}, label = {};
+    debts.forEach(function(d){
+      var f = d.from.toLowerCase(), t = d.to.toLowerCase(); if (f === t) return;
+      label[f] = label[f] || d.from; label[t] = label[t] || d.to;
+      bal[f] = (bal[f] || 0) - d.v; bal[t] = (bal[t] || 0) + d.v;
+    });
+    var debt = Object.keys(bal).filter(function(k){ return bal[k] < -0.005; }).map(function(k){ return {k: k, v: -bal[k]}; }).sort(function(a, b){ return b.v - a.v; });
+    var cred = Object.keys(bal).filter(function(k){ return bal[k] > 0.005; }).map(function(k){ return {k: k, v: bal[k]}; }).sort(function(a, b){ return b.v - a.v; });
+    var out = [];
+    debt.forEach(function(d){
+      cred.forEach(function(c){
+        var v = Math.min(d.v, c.v);
+        if (v > 0.005){ out.push({from: label[d.k], to: label[c.k], v: v}); d.v -= v; c.v -= v; }
+      });
+    });
+    return out;
   }
   // Monthly overview over all receipts: total, paid per person, the five biggest items.
   function monthStats(l, all){
@@ -1169,13 +1250,12 @@
     var all = Object.keys(l.bills || {}).map(function(k){ return {id: k, b: l.bills[k]}; }).sort(function(a, b){ return (b.b.t || 0) - (a.b.t || 0); });
     if (!all.length) return null;
     var open = all.filter(function(x){ return x.b.open; }), closed = all.filter(function(x){ return !x.b.open; });
-    var sum = {};
-    open.forEach(function(x){ billDebts(l, x.b).forEach(function(d){ var k = d.from + ' → ' + d.to; sum[k] = (sum[k] || 0) + d.v; }); });
+    var net = netDebts([].concat.apply([], open.map(function(x){ return billDebts(l, x.b); })));
     var head = h('button', {type:'button', class:'costhead', 'aria-expanded': String(billsOpen), onclick: function(){
       billsOpen = !billsOpen; billEdit = null; lsSet(KEY + ':bills', billsOpen ? '1' : '0'); render();
     }}, [h('b', {text: open.length ? 'Offene Belege (' + open.length + ')' : 'Belege – alles bezahlt'}), h('span', {class:'caret', 'aria-hidden':'true', text: billsOpen ? '▾' : '▸'})]);
-    var owed = Object.keys(sum).map(function(k){ var p = k.split(' → ');
-      return h('div', {class:'move'}, [h('b', {text: p[0]}), document.createTextNode(' schuldet '), h('b', {text: p[1]}), document.createTextNode(' ' + money(sum[k]))]); });
+    var owed = net.map(function(d){
+      return h('div', {class:'move'}, [h('b', {text: d.from}), document.createTextNode(' schuldet '), h('b', {text: d.to}), document.createTextNode(' ' + money(d.v))]); });
     if (!billsOpen) return h('div', {class:'costs'}, [head].concat(owed.length ? owed : open.length ? [h('div', {class:'costline', text:'Niemand schuldet etwas.'})] : []));
     var card = function(x){
       var b = x.b, debts = billDebts(l, b), det = billOpenId === x.id;
@@ -1183,7 +1263,9 @@
       return h('div', {class:'billcard' + (b.open ? '' : ' closed')}, [
         h('button', {type:'button', class:'billtop', 'aria-expanded': String(det), onclick: function(){ billOpenId = det ? null : x.id; billEdit = null; render(); }}, [
           h('span', {text: when + (b.shop ? ' · ' + b.shop : '') + ' · bezahlt von ' + (b.a || '?')}), h('b', {text: money(billTotal(b))})]),
-        b.open ? (debts.length ? h('div', null, debts.map(function(d){ return h('div', {class:'move'}, [h('b', {text: d.from}), document.createTextNode(' schuldet '),
+        // collapsed cards show the debts on one line, the opened card one per line
+        b.open && !det && debts.length ? h('div', {class:'costline', text:'Offen: ' + debts.map(function(d){ return d.from + ' ' + money(d.v); }).join(' · ')})
+        : b.open ? (debts.length ? h('div', null, debts.map(function(d){ return h('div', {class:'move'}, [h('b', {text: d.from}), document.createTextNode(' schuldet '),
           h('b', {text: d.to}), document.createTextNode(' ' + money(d.v))]); })) : h('div', {class:'costline', text:'Niemand schuldet etwas.'}))
           : h('div', {class:'costline', text:'Bezahlt' + (b.done ? ' am ' + new Date(b.done).toLocaleDateString('de-AT') : '') + (b.by ? ' – bestätigt von ' + b.by : '')}),
         det && billEdit && billEdit.id === x.id ? billEditor(l, x.id, b) : det ? h('div', {class:'hist'}, (b.items || []).map(function(it){
@@ -3182,7 +3264,7 @@
     var open = items.filter(function(i){ return !i.d && typeof i.p === 'number'; })
                     .reduce(function(s, i){ return s + cost(i); }, 0);
     var pbOld = document.querySelector('.pickbody'); if (pbOld) pickScroll = pbOld.scrollTop;
-    root.textContent = '';
+    closeCombo(); root.textContent = '';
     document.title = l.t + ' – Nika-Liste';
 
     var title = h('h1', null, [h('button', {class:'listbtn', type:'button', 'aria-expanded': String(showLists),
