@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 200;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 201;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -3407,6 +3407,7 @@
     // Groups sit in their own container: 2–3 columns on wide screens (CSS), one column on the phone.
     else if (mode !== 'list' && mode !== 'backup' && mode !== 'look' && mode !== 'konto'){
       if (!mode) root.appendChild(quickAdd(l));
+      if (!mode && !MOUSE.matches && lsGet(KEY + ':swipehint') !== '1' && l.items.some(function(i){ return !i.d; })) root.appendChild(swipeHint(l));
       var grid = root.appendChild(h('div', mode === 'groups' ? {class:'groups', 'data-sbox':'grp', 'data-box':'g'} : {class:'groups'})); l.groups.forEach(function(g){
       var all = items.filter(function(i){ return i.g === g.id; });
       var shown = all.filter(function(i){ return (f === 'all' || (f === 'wish' ? i.wish && !i.d : f === 'today' ? !i.d && !!i.due && i.due <= td : (f === 'done') === !!i.d)) && condMatch(l, i) && shopMatch(l, i); })
@@ -4390,6 +4391,11 @@
   ['click', 'mousedown', 'mouseup'].forEach(function(t){ document.addEventListener(t, function(e){
     if (Date.now() < blockUntil){ e.preventDefault(); e.stopPropagation(); } }, true); });
   var editId = null;
+  // Touch only, once per device: the gestures are invisible otherwise; gone after OK or the first real swipe.
+  function swipeHint(l){
+    return h('div', {class:'swipehint', role:'note'}, [h('span', {text: kind(l).shop ? '← wischen = löschen · wischen → = später · lange drücken = ändern oder sortieren' : '← wischen = löschen · lange drücken = ändern oder sortieren'}),
+      h('button', {type:'button', text:'OK', onclick: function(){ lsSet(KEY + ':swipehint', '1'); render(); }})]);
+  }
   function gestures(l, i, el){
     var x0 = 0, y0 = 0, dx = 0, w = 0, drag = false, moved = false, eat = false, armed = false, timer = null, later = null;
     var sorting = false, sib = [], rects = [], me = 0, target = 0, hgt = 0;
@@ -4459,6 +4465,7 @@
       if (!drag) return;
       drag = false; eat = true; el.classList.remove('dragging');
       if (e.type === 'pointercancel' || Math.abs(dx) <= w * 0.4){ set(0); wrap.classList.remove('armed'); return; }
+      lsSet(KEY + ':swipehint', '1');
       if (dx > 0){
         set(w + 20);
         wrap.style.height = wrap.offsetHeight + 'px';
