@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 198;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 199;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -1317,7 +1317,11 @@
           confirmBtn('bpaid:' + x.id, debts.length ? 'Bezahlt – Beleg abschließen' : 'Beleg abschließen', 'Wirklich bezahlt?', 'billbtn', function(){
             b.open = false; b.done = Date.now(); b.by = myName(l);
             var p = {}; p['bills.' + x.id + '.open'] = false; p['bills.' + x.id + '.done'] = b.done; p['bills.' + x.id + '.by'] = b.by;
-            push(l, p); changed(); toast('Beleg abgeschlossen');
+            push(l, p); changed(); toast('Beleg abgeschlossen', function(){
+              b.open = true; delete b.done; delete b.by;
+              var q = {}; q['bills.' + x.id + '.open'] = true; q['bills.' + x.id + '.done'] = DEL; q['bills.' + x.id + '.by'] = DEL;
+              push(l, q); changed('Beleg wieder offen');
+            });
           }),
           det && !billEdit ? h('button', {type:'button', class:'clearbtn', text:'Ändern', onclick: function(){
             billEdit = {id: x.id, items: (b.items || []).map(function(it){ return {n: it.n, q: it.q, p: it.p, w: it.w}; })}; billVals = {}; render();
@@ -1364,7 +1368,10 @@
       h('div', {class:'costline', text: b.rows.length > 1 ? 'Gleich geteilt: ' + money(b.share) + ' pro Person' : 'Mehr Personen? Teile die Liste oder trag beim Abrechnen andere Namen ein.'})]
       .concat(moveLines, [h('div', {class:'hist'}, hist),
         confirmBtn('settle', 'Abgerechnet – neu beginnen', 'Wirklich alles als ausgeglichen markieren?', 'clearbtn', function(){
-          l.settled = Date.now(); push(l, {settled: l.settled}); changed(); toast('Abgerechnet – neue Runde beginnt');
+          var was = l.settled || 0;
+          l.settled = Date.now(); push(l, {settled: l.settled}); changed(); toast('Abgerechnet – neue Runde beginnt', function(){
+            l.settled = was; push(l, {settled: was}); changed('Abrechnung zurückgenommen');
+          });
         })]));
   }
 
