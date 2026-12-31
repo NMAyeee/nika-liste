@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 195;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 196;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -154,20 +154,53 @@
   function myUid(){ return (fb && fb.uid) || data.uid || ''; }
   function memberEntry(){ return {name: data.nick || '', seen: fb.fs.serverTimestamp()}; }
   function ensureMember(l){
-    if (!fb || !l.shared) return;
+    if (!fb || !l.shared || (l.gone || {})[fb.uid]) return;
     var me = (l.members || {})[fb.uid];
     if (me && me.name === (data.nick || '') && memberDone[l.shared]) return;
     memberDone[l.shared] = true;
     var p = {}; p['members.' + fb.uid] = memberEntry(); push(l, p);
   }
+  // Admin member tools: l.names[uid] = name set by the admin, l.same[uid] = entry it was merged into (same person,
+  // other device), l.aka[old name] = name that replaces it in entries and receipts, l.gone[uid] = removed from the list.
+  function rootUid(l, k){ var s = l.same || {}, n = 0; while (s[k] && n++ < 10) k = s[k]; return k; }
+  function memberName(l, k){ k = rootUid(l, k); var m = (l.members || {})[k]; return (l.names || {})[k] || (m && m.name) || ''; }
+  function memberKeys(l){ var s = l.same || {}; return Object.keys(l.members || {}).filter(function(k){ return !s[k]; }); }
+  function akaName(l, n){ n = (n || '').trim(); return (l.aka || {})[n.toLowerCase()] || n; }
+  function myName(l){ return (l && l.shared && fb && memberName(l, fb.uid)) || data.nick || ''; }
   // Each name once; the own name is left out, too (the same person on another device).
   function others(l){
-    var m = l.members || {}, me = myUid(), mine = (data.nick || '').toLowerCase(), seen = {};
-    return Object.keys(m).filter(function(k){ return k !== me; }).map(function(k){ return (m[k] && m[k].name) || 'Ohne Namen'; })
+    var me = rootUid(l, myUid()), mine = myName(l).toLowerCase(), seen = {};
+    return memberKeys(l).filter(function(k){ return k !== me; }).map(function(k){ return memberName(l, k) || 'Ohne Namen'; })
       .filter(function(n){ var x = n.toLowerCase(); if (seen[x] || (mine && x === mine)) return false; seen[x] = true; return true; });
   }
+  // Replaces a name in item assignees, receipts and expenses of one list (merge, rename, own name change).
+  function renameIn(l, from, to){
+    var f = (from || '').trim().toLowerCase(), n = 0, p = {};
+    if (!f || !to || f === to.toLowerCase()) return 0;
+    var is = function(x){ return (x || '').trim().toLowerCase() === f; };
+    l.items.forEach(function(i){ if (is(i.a)){ i.a = to; p['items.' + i.id] = itemDoc(i); n++; } });
+    Object.keys(l.bills || {}).forEach(function(id){
+      var b = l.bills[id], hit = false;
+      if (is(b.a)){ b.a = to; hit = true; }
+      if (is(b.by)){ b.by = to; hit = true; }
+      (b.items || []).forEach(function(x){ if (is(x.w)){ x.w = to; hit = true; } });
+      if (hit){ p['bills.' + id] = b; n++; }
+    });
+    Object.keys(l.log || {}).forEach(function(id){ if (is(l.log[id].a)){ l.log[id].a = to; p['log.' + id + '.a'] = to; n++; } });
+    if (n) push(l, p);
+    return n;
+  }
+  function countName(l, from){
+    var f = (from || '').trim().toLowerCase(), n = 0, is = function(x){ return (x || '').trim().toLowerCase() === f; };
+    if (!f) return 0;
+    l.items.forEach(function(i){ if (is(i.a)) n++; });
+    Object.keys(l.bills || {}).forEach(function(id){ var b = l.bills[id]; if (is(b.a) || is(b.by) || (b.items || []).some(function(x){ return is(x.w); })) n++; });
+    Object.keys(l.log || {}).forEach(function(id){ if (is(l.log[id].a)) n++; });
+    return n;
+  }
+  function seenMs(x){ return typeof x === 'number' ? x : x && (x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : 0) || 0; }
   function seenText(x){
-    var ms = typeof x === 'number' ? x : x && (x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : 0);
+    var ms = seenMs(x);
     if (!ms) return '';
     var d = new Date(ms), today = new Date();
     return d.toDateString() === today.toDateString() ? 'heute ' + d.toLocaleTimeString('de-AT', {hour:'2-digit', minute:'2-digit'})
@@ -361,7 +394,7 @@
       delete actQ[l.id];
       l.act = l.act || {};
       Object.keys(all).forEach(function(k, ix){
-        var e = {u: myUid(), w: data.nick || '', x: k, n: all[k].slice(0, 4).join(', '), c: all[k].length, t: now + ix}, id = uid('a');
+        var e = {u: myUid(), w: myName(l), x: k, n: all[k].slice(0, 4).join(', '), c: all[k].length, t: now + ix}, id = uid('a');
         l.act[id] = e; p['act.' + id] = e;
       });
       var keys = Object.keys(l.act).sort(function(a, b){ return l.act[a].t - l.act[b].t; });
@@ -377,14 +410,14 @@
     var seen = parse(lsGet(KEY + ':actseen')) || {}, me = myUid();
     if (!seen[l.id]){ seen[l.id] = Date.now(); lsSet(KEY + ':actseen', JSON.stringify(seen)); return []; }
     return Object.keys(l.act || {}).map(function(k){ return l.act[k]; })
-      .filter(function(e){ return e.u !== me && e.t > seen[l.id]; }).sort(function(a, b){ return a.t - b.t; });
+      .filter(function(e){ return rootUid(l, e.u) !== rootUid(l, me) && e.t > seen[l.id]; }).sort(function(a, b){ return a.t - b.t; });
   }
   function actSeen(l){ var seen = parse(lsGet(KEY + ':actseen')) || {}; seen[l.id] = Date.now(); lsSet(KEY + ':actseen', JSON.stringify(seen)); }
   function actBanner(l){
     var news = actNews(l);
     if (!news.length) return null;
     var by = {};
-    news.forEach(function(e){ var w = e.w || 'Jemand'; (by[w] = by[w] || []).push(e); });
+    news.forEach(function(e){ var w = memberName(l, e.u) || e.w || 'Jemand'; (by[w] = by[w] || []).push(e); });
     return h('div', {class:'actbanner'}, [h('div', null, Object.keys(by).map(function(w){
       return h('div', null, [h('b', {text: w + ': '}), document.createTextNode(by[w].map(actText).join(' · '))]); })),
       h('button', {type:'button', text:'OK', onclick: function(){ actSeen(l); render(); }})]);
@@ -394,7 +427,7 @@
     var es = Object.keys(l.act || {}).map(function(k){ return l.act[k]; }).sort(function(a, b){ return b.t - a.t; }).slice(0, 30), me = myUid();
     return h('details', {class:'rememberbox acthist'}, [h('summary', {text:'Verlauf (' + es.length + ')'}),
       es.length ? h('ul', {class:'members'}, es.map(function(e){
-        return h('li', null, [h('b', {text: (e.u === me ? 'Du' : e.w || 'Jemand')}), h('span', {text: actText(e) + ' · ' + seenText(e.t)})]); }))
+        return h('li', null, [h('b', {text: (rootUid(l, e.u) === rootUid(l, me) ? 'Du' : memberName(l, e.u) || e.w || 'Jemand')}), h('span', {text: actText(e) + ' · ' + seenText(e.t)})]); }))
         : h('p', {class:'hint', text:'Noch nichts passiert.'})]);
   }
   function dropItems(l, gone, msg){
@@ -788,6 +821,7 @@
     l.items = Object.keys(items).map(function(k){ var i = items[k]; i.id = k; return i; })
       .sort(function(a, b){ return (a.o || 0) - (b.o || 0); });
     l.members = d.members || {};
+    l.names = d.names || {}; l.same = d.same || {}; l.aka = d.aka || {}; l.gone = d.gone || {};
     l.remember = !!d.remember;
     if (d.k) l.k = d.k;
     l.log = d.log || {};
@@ -803,6 +837,12 @@
     l.sess = d.sess || {};
     l.body = d.body || {};
     delete l.joining;
+    // Removed by the admin: this device keeps its copy as a private list and stops syncing it.
+    if (fb && l.gone[fb.uid]){
+      hide(sid); userListDel(sid); delete l.shared; delete l.owner; save(); subscribeAll();
+      status = 'Du wurdest aus „' + l.t + '“ entfernt – deine Kopie bleibt nur auf diesem Gerät';
+      return requestRender();
+    }
     ensureMember(l);
     if (!snap.metadata.hasPendingWrites && !snap.metadata.fromCache) lastSync[sid] = Date.now();
     syncInfo[sid] = snap.metadata.fromCache ? 'Geteilt · wartet auf Verbindung' + (lastSync[sid] ? ' · zuletzt ' + new Date(lastSync[sid]).toLocaleTimeString('de-AT', {hour:'2-digit', minute:'2-digit'}) : '')
@@ -1077,9 +1117,9 @@
   // Item assignee i.a (free text, suggested from list members and names already used); costs are summed per person.
   function personNames(l){
     var seen = {}, out = [];
-    var add = function(n){ n = (n || '').trim(); if (n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()] = 1; out.push(n); } };
-    add(data.nick);
-    Object.keys(l.members || {}).forEach(function(k){ add(l.members[k] && l.members[k].name); });
+    var add = function(n){ n = akaName(l, n); if (n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()] = 1; out.push(n); } };
+    add(myName(l));
+    memberKeys(l).forEach(function(k){ add(memberName(l, k)); });
     l.items.forEach(function(i){ add(i.a); });
     return out;
   }
@@ -1096,9 +1136,9 @@
   }
   function payerNames(l){
     var seen = {}, out = [];
-    var add = function(n){ n = (n || '').trim(); if (n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()] = 1; out.push(n); } };
-    add(data.nick);
-    Object.keys(l.members || {}).forEach(function(k){ add(l.members[k] && l.members[k].name); });
+    var add = function(n){ n = akaName(l, n); if (n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()] = 1; out.push(n); } };
+    add(myName(l));
+    memberKeys(l).forEach(function(k){ add(memberName(l, k)); });
     Object.keys(l.log || {}).forEach(function(k){ add(l.log[k].a); });
     Object.keys(l.bills || {}).forEach(function(k){ var b = l.bills[k]; add(b.a); (b.items || []).forEach(function(x){ add(x.w); }); });
     return out;
@@ -1111,7 +1151,7 @@
     var ents = logOpen(l), paid = {}, total = 0, people = payerNames(l);
     ents.forEach(function(x){
       if (typeof x.e.p !== 'number') return;
-      var amt = x.e.p * (x.e.q || 1), k = (x.e.a || '').toLowerCase();
+      var amt = x.e.p * (x.e.q || 1), k = akaName(l, x.e.a).toLowerCase();
       total += amt; paid[k] = (paid[k] || 0) + amt;
     });
     var share = people.length ? total / people.length : 0;
@@ -1149,23 +1189,23 @@
   // names only found on settled receipts or old expenses no longer take a share.
   function billPeople(l, b){
     var seen = {}, out = [];
-    var add = function(n){ n = (n || '').trim(); if (n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()] = 1; out.push(n); } };
-    add(data.nick);
-    Object.keys(l.members || {}).forEach(function(k){ add(l.members[k] && l.members[k].name); });
+    var add = function(n){ n = akaName(l, n); if (n && !seen[n.toLowerCase()]){ seen[n.toLowerCase()] = 1; out.push(n); } };
+    add(myName(l));
+    memberKeys(l).forEach(function(k){ add(memberName(l, k)); });
     Object.keys(l.bills || {}).map(function(k){ return l.bills[k]; }).filter(function(x){ return x === b || x.open; })
       .forEach(function(x){ add(x.a); (x.items || []).forEach(function(it){ add(it.w); }); });
     return out;
   }
   function billDebts(l, b){
-    var people = billPeople(l, b), owe = {}, payer = (b.a || '').trim().toLowerCase(), shared = 0;
+    var people = billPeople(l, b), owe = {}, payer = akaName(l, b.a).toLowerCase(), shared = 0;
     var name = function(n){ n = n.trim(); return people.filter(function(x){ return x.toLowerCase() === n.toLowerCase(); })[0] || n; };
     (b.items || []).forEach(function(x){
-      var c = typeof x.p === 'number' ? x.p * (x.q || 1) : 0, w = (x.w || '').trim();
+      var c = typeof x.p === 'number' ? x.p * (x.q || 1) : 0, w = akaName(l, x.w);
       if (!w) shared += c;
       else if (w.toLowerCase() !== payer) owe[name(w)] = (owe[name(w)] || 0) + c;
     });
     if (shared && people.length > 1) people.forEach(function(n){ if (n.toLowerCase() !== payer) owe[n] = (owe[n] || 0) + shared / people.length; });
-    return Object.keys(owe).filter(function(n){ return owe[n] > 0.005; }).map(function(n){ return {from: n, to: name(b.a || ''), v: owe[n]}; });
+    return Object.keys(owe).filter(function(n){ return owe[n] > 0.005; }).map(function(n){ return {from: n, to: name(akaName(l, b.a)), v: owe[n]}; });
   }
   // Debts of all open receipts netted per person: who pays whom, as few transfers as possible.
   function netDebts(debts){
@@ -1274,7 +1314,7 @@
         })) : null,
         b.open && !(billEdit && billEdit.id === x.id) ? h('div', {class:'billbtns'}, [
           confirmBtn('bpaid:' + x.id, debts.length ? 'Bezahlt – Beleg abschließen' : 'Beleg abschließen', 'Wirklich bezahlt?', 'billbtn', function(){
-            b.open = false; b.done = Date.now(); b.by = data.nick || '';
+            b.open = false; b.done = Date.now(); b.by = myName(l);
             var p = {}; p['bills.' + x.id + '.open'] = false; p['bills.' + x.id + '.done'] = b.done; p['bills.' + x.id + '.by'] = b.by;
             push(l, p); changed(); toast('Beleg abgeschlossen');
           }),
@@ -3084,7 +3124,7 @@
     if (!items.length && !extra.length && !scan && !RECAPTCHA_KEY){ billing = false; return null; }
     var close = function(){ billing = false; scan = null; billVals = {}; render(); };
     var people = h('datalist', {id:'bill-people'}, payerNames(l).map(function(n){ return h('option', {value: n}); }));
-    var payer = keep(h('input', {id:'bill-payer', 'aria-label':'Bezahlt von', placeholder:'Name', value: bv('bill-payer', data.lastPayer || data.nick || ''),
+    var payer = keep(h('input', {id:'bill-payer', 'aria-label':'Bezahlt von', placeholder:'Name', value: bv('bill-payer', data.lastPayer || myName(l)),
       list:'bill-people', autocomplete:'off', maxlength:'30'}));
     var sum = h('p', {class:'bsum'}), hint = h('p', {class:'hint autohint'});
     var mk = function(key, label, q, pre, w, z){
@@ -3224,7 +3264,7 @@
     l.items.forEach(function(i){
       if (typeof i.p !== 'number' || i.bid) return;
       if (i.a) any = true;
-      var k = (i.a || '').toLowerCase(), x = per[k] || (per[k] = {o: 0, d: 0, n: i.a || ''});
+      var a = akaName(l, i.a), k = a.toLowerCase(), x = per[k] || (per[k] = {o: 0, d: 0, n: a});
       if (i.d) x.d += cost(i); else x.o += cost(i);
     });
     if (!any) return null;
@@ -3703,10 +3743,20 @@
       h('h3', {text:'Dein Name'}),
       h('p', {class:'hint', text:'So sehen dich die anderen in geteilten Listen. Gilt für alle deine Listen.'}),
       h('input', {id:'nick', 'aria-label':'Dein Name', placeholder:'z. B. Nika', value: data.nick || '', maxlength:'30', onchange: function(e){
+        var old = data.nick || '';
         data.nick = e.target.value.trim();
         data.lists.forEach(ensureMember);
+        var n = data.nick ? data.lists.reduce(function(s, l){ return s + countName(l, old); }, 0) : 0;
+        nickMove = n ? {from: old, to: data.nick, n: n} : null;
         changed(data.nick ? 'Name gespeichert' : 'Name entfernt');
       }}),
+      // the old name stays in entries and receipts until it is replaced here
+      nickMove ? h('div', {class:'spacebox'}, [h('p', {text:'„' + nickMove.from + '“ steht noch in ' + nickMove.n + (nickMove.n === 1 ? ' Eintrag oder Beleg' : ' Einträgen und Belegen') + '. Durch „' + nickMove.to + '“ ersetzen?'}),
+        h('div', {class:'row'}, [h('button', {type:'button', text:'Ersetzen', onclick: function(){
+          var mv = nickMove, n = 0; nickMove = null;
+          data.lists.forEach(function(l){ n += renameIn(l, mv.from, mv.to); });
+          changed(n + '× ersetzt');
+        }}), h('button', {type:'button', class:'ghost', text:'Nein', onclick: function(){ nickMove = null; render(); }})])]) : null,
       h('h3', {text:'Mit Person verbinden'}), spaceBox()]);
   }
   function accountBox(){
@@ -3980,17 +4030,88 @@
       })]));
   }
 
+  // Members: the admin can rename, merge (same person on another device), hand over admin and remove;
+  // everyone else sees the list and can drop nameless entries (old device ids).
+  var memberEdit = null, nickMove = null;
+  function isAdmin(l){ return !!l.owner && rootUid(l, l.owner) === rootUid(l, myUid()); }
+  function setAka(l, p, from, to){
+    var f = (from || '').trim().toLowerCase(); if (!f || f === to.toLowerCase()) return;
+    l.aka = l.aka || {}; l.aka[f] = to; p['aka.' + f] = to;
+    if (l.aka[to.toLowerCase()]){ delete l.aka[to.toLowerCase()]; p['aka.' + to.toLowerCase()] = DEL; }
+  }
+  function renameMember(l, k, to){
+    var from = memberName(l, k), p = {}; to = to.trim(); if (!to || to === from) return;
+    l.names = l.names || {}; l.names[k] = to; p['names.' + k] = to;
+    setAka(l, p, from, to); push(l, p);
+    var n = renameIn(l, from, to);
+    memberEdit = null; changed('„' + (from || 'Ohne Namen') + '“ heißt jetzt „' + to + '“' + (n ? ' – ' + n + '× ersetzt' : ''));
+  }
+  function mergeMember(l, k, into){
+    var from = memberName(l, k), to = memberName(l, into), p = {};
+    l.same = l.same || {}; l.same[k] = into; p['same.' + k] = into;
+    Object.keys(l.same).forEach(function(x){ if (l.same[x] === k){ l.same[x] = into; p['same.' + x] = into; } });
+    if (to) setAka(l, p, from, to);
+    push(l, p);
+    var n = to ? renameIn(l, from, to) : 0;
+    memberEdit = null; changed('„' + (from || 'Ohne Namen') + '“ gehört jetzt zu „' + (to || 'Ohne Namen') + '“' + (n ? ' – ' + n + '× ersetzt' : ''));
+  }
+  function removeMember(l, k){
+    var name = memberName(l, k) || 'Ohne Namen', p = {}, keys = [k].concat(Object.keys(l.same || {}).filter(function(x){ return rootUid(l, x) === k; }));
+    l.gone = l.gone || {};
+    keys.forEach(function(x){
+      l.gone[x] = name; p['gone.' + x] = name;
+      delete l.members[x]; p['members.' + x] = DEL;
+      if ((l.same || {})[x]){ delete l.same[x]; p['same.' + x] = DEL; }
+      if ((l.names || {})[x]){ delete l.names[x]; p['names.' + x] = DEL; }
+    });
+    push(l, p); memberEdit = null; changed('„' + name + '“ entfernt');
+  }
   function memberList(l){
-    var m = l.members || {}, me = myUid(), keys = Object.keys(m);
+    var m = l.members || {}, me = rootUid(l, myUid()), keys = memberKeys(l), admin = isAdmin(l), gone = l.gone || {};
     if (!keys.length) return h('p', {class:'hint', text:'Noch keine Mitglieder bekannt.'});
     keys.sort(function(a, b){ return (a === me ? -1 : b === me ? 1 : 0); });
-    return h('ul', {class:'members', 'aria-label':'Mitglieder'}, keys.map(function(k){
-      var name = (m[k] && m[k].name) || 'Ohne Namen', seen = seenText(m[k] && m[k].seen);
-      // Nameless entries are mostly old device ids (e.g. before a sign-in) and can be removed.
-      var drop = k !== me && !(m[k] && m[k].name) ? confirmBtn('member:' + k, '×', 'Entfernen?', 'attdel', function(){
+    var devs = function(k){ return Object.keys(l.same || {}).filter(function(x){ return x !== k && rootUid(l, x) === k && m[x]; }); };
+    var rows = keys.map(function(k){
+      var extra = devs(k), name = memberName(l, k) || 'Ohne Namen', seen = seenText(Math.max.apply(null, [k].concat(extra).map(function(x){ return seenMs(m[x] && m[x].seen); }))), boss = l.owner && rootUid(l, l.owner) === k;
+      var drop = !admin && k !== me && !memberName(l, k) ? confirmBtn('member:' + k, '×', 'Entfernen?', 'attdel', function(){
         delete m[k]; var p = {}; p['members.' + k] = DEL; push(l, p); changed('Eintrag „Ohne Namen“ entfernt'); }) : null;
-      return h('li', null, [h('b', {text: name + (k === me ? ' (du)' : '') + (k === l.owner ? ' · Admin' : '')}), seen ? h('span', {text: 'zuletzt ' + seen}) : null, drop]);
-    }));
+      var edit = admin ? h('button', {type:'button', class:'ghost mbtn', text: memberEdit === k ? 'Schließen' : 'Ändern', onclick: function(){ memberEdit = memberEdit === k ? null : k; render(); }}) : null;
+      var li = h('li', {class: memberEdit === k ? 'medit' : null}, [
+        h('div', {class:'mhead'}, [
+          h('b', {text: name + (k === me ? ' (du)' : '') + (boss ? ' · Admin' : '')}),
+          h('span', {text: [seen ? 'zuletzt ' + seen : '', extra.length ? (extra.length + 1) + ' Geräte' : ''].filter(Boolean).join(' · ')}),
+          drop, edit])]);
+      if (admin && memberEdit === k){
+        var nm = h('input', {id:'mname', 'aria-label':'Name in dieser Liste', value: memberName(l, k), placeholder:'Name', maxlength:'30'});
+        var targets = keys.filter(function(x){ return x !== k; });
+        var sel = h('select', {id:'msame', 'aria-label':'Dieselbe Person wie'}, [h('option', {value:'', text:'Dieselbe Person wie …'})]
+          .concat(targets.map(function(x){ return h('option', {value: x, text: (memberName(l, x) || 'Ohne Namen') + (x === me ? ' (du)' : '')}); })));
+        li.appendChild(h('div', {class:'mtools'}, [
+          h('label', {class:'blabel', for:'mname', text:'Name in dieser Liste (ersetzt ihn auch in Einträgen und Belegen)'}),
+          h('div', {class:'brow2'}, [nm, h('button', {type:'button', text:'Speichern', onclick: function(){ renameMember(l, k, nm.value); }})]),
+          targets.length ? h('label', {class:'blabel', for:'msame', text:'Zusammenführen (z. B. zweites Handy derselben Person)'}) : null,
+          targets.length ? h('div', {class:'brow2'}, [sel, h('button', {type:'button', text:'Zusammenführen', onclick: function(){ if (sel.value) mergeMember(l, k, sel.value); }})]) : null,
+          extra.length ? h('div', {class:'row'}, extra.map(function(x){
+            return h('button', {type:'button', class:'ghost', text:'Gerät „' + ((m[x] && m[x].name) || 'Ohne Namen') + '“ trennen', onclick: function(){
+              delete l.same[x]; var p = {}; p['same.' + x] = DEL; push(l, p); changed('Gerät getrennt'); }});
+          })) : null,
+          h('div', {class:'row'}, [
+            boss ? null : confirmBtn('madmin:' + k, 'Zum Admin machen', 'Admin abgeben?', 'ghost', function(){
+              l.owner = k; push(l, {owner: k}); memberEdit = null; changed('„' + name + '“ ist jetzt Admin'); }),
+            k === me ? null : confirmBtn('mdel:' + k, 'Aus der Liste entfernen', 'Wirklich entfernen?', 'danger', function(){ removeMember(l, k); })])]));
+      }
+      return li;
+    });
+    var gnames = {};
+    Object.keys(gone).forEach(function(x){ (gnames[gone[x]] = gnames[gone[x]] || []).push(x); });
+    var goneRows = admin ? Object.keys(gnames).map(function(n){
+      return h('li', {class:'mgone'}, [h('div', {class:'mhead'}, [h('b', {text: n}), h('span', {text:'entfernt'}),
+        h('button', {type:'button', class:'ghost mbtn', text:'Wieder zulassen', onclick: function(){
+          var p = {}; gnames[n].forEach(function(x){ delete l.gone[x]; p['gone.' + x] = DEL; }); push(l, p); changed('„' + n + '“ darf wieder mitmachen'); }})])]);
+    }) : [];
+    return h('div', null, [h('ul', {class:'members', 'aria-label':'Mitglieder'}, rows.concat(goneRows)),
+      admin ? h('p', {class:'hint', text:'Als Admin kannst du Mitglieder umbenennen, zusammenführen, entfernen und den Admin weitergeben.'})
+        : l.owner ? null : h('p', {class:'hint', text:'Diese Liste hat noch keinen Admin.'})]);
   }
 
   // PC / tablet. WIDE (≥ 1200 px): lists on the left, cards on the right, tile page as a side panel.

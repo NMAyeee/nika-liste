@@ -35,6 +35,7 @@ Link in **Chrome** öffnen → Menü (⋮) → **App installieren** (oder „Zum
 - Anhänge pro Gruppe (`g.att`): Links, Fotos (auf 1600 px / JPEG verkleinert), Dateien bis 5 MB. Bytes in IndexedDB (`nika-liste` / `files`), bei geteilten Listen zusätzlich als base64-Teile `lists/<attId>-<k>` (je ≤ 700 000 Zeichen, `n` = Anzahl). Löschen überschreibt die Teile mit leerem Inhalt (Regeln erlauben kein `delete`). Firebase Storage wird nicht genutzt (bräuchte den Blaze-Tarif).
 - Zuhause-Hinweis an Einträgen (`homeInfo`, v137): ab 3 Sorten zuhause nur „zuhause: 12 Stk. in 4 Sorten“ („+“ wenn nicht alle gezählt sind) statt jeder Sorte einzeln.
 - Mitglieder: `members.<uid> = {name, seen}` im Listen-Dokument; Spitzname `data.nick` gilt pro Handy, `data.uid` = anonyme Firebase-ID. Sync-Zeile (v123): jeder Name nur einmal, der eigene Spitzname fehlt (= eigenes anderes Gerät). Anmelden mit einem schon genutzten Google-Konto löscht die Einträge der alten anonymen ID (`afterAuth`); namenlose Einträge lassen sich unter Bearbeiten → Liste mit × entfernen.
+- Mitglieder verwalten (v196, nur Admin): `names.<uid>` = Name in dieser Liste, `same.<uid>` = mit anderem Eintrag zusammengeführt (dieselbe Person, anderes Gerät), `aka.<alter name>` = neuer Name (ersetzt ihn in Einträgen, Belegen, Ausgaben, auch bei späteren Einträgen des anderen Geräts), `gone.<uid>` = entfernt (das Gerät behält die Liste nur lokal, „Wieder zulassen“ hebt es auf). „Zum Admin machen“ setzt `owner` (braucht die Regel unten). Eigener Namenswechsel bietet an, den alten Namen in allen Listen zu ersetzen.
 - Person pro Eintrag: `items.<id>.a` (freier Name, Vorschläge aus Mitgliedern und vorhandenen Namen, Groß-/Kleinschreibung egal); Karte „Kosten pro Person“ nur, wenn ein Eintrag mit Preis eine Person hat.
 - Anzahl `items.<id>.q` (Preis = pro Stück, Summen rechnen `p × q`). „Einträge merken“: `remember` (an/aus pro Liste) und `catalog.<name klein> = {n, p, g, c, t}` (Preis optional, Gruppe, Anzahl Nutzungen, zuletzt). Bekannter Name → Preis und Gruppe werden übernommen; „Öfter gekauft“ und die Schnellauswahl im +-Fenster sortieren nach `c`.
 - Ein-/Ausklappen der Gruppen ist pro Handy (`localStorage` `sammelliste:collapsed`), nicht geteilt.
@@ -76,7 +77,7 @@ Link in **Chrome** öffnen → Menü (⋮) → **App installieren** (oder „Zum
 
 ## Firestore-Regeln (Stand 2026-12-07, v86)
 
-`owner` = Admin (legt an oder setzt sich bei alten Listen einmalig), nur der Admin darf `del` setzen; gelöschte Listen sind gesperrt. `codes/<CODE>` = Einladungscodes (24 h lesbar, nie auflistbar oder änderbar).
+`owner` = Admin (legt an, setzt sich bei alten Listen einmalig oder gibt ihn weiter), nur der Admin darf `del` setzen; gelöschte Listen sind gesperrt. `codes/<CODE>` = Einladungscodes (24 h lesbar, nie auflistbar oder änderbar).
 
 ```
 rules_version = '2';
@@ -90,7 +91,8 @@ service cloud.firestore {
       allow update: if request.auth != null && listId.size() >= 20
         && !resource.data.get('del', false)
         && (request.resource.data.get('owner', null) == resource.data.get('owner', null)
-            || (resource.data.get('owner', null) == null && request.resource.data.get('owner', null) == request.auth.uid))
+            || (resource.data.get('owner', null) == null && request.resource.data.get('owner', null) == request.auth.uid)
+            || resource.data.get('owner', null) == request.auth.uid)
         && (!request.resource.data.get('del', false) || resource.data.get('owner', null) == request.auth.uid);
       allow list, delete: if false;
     }

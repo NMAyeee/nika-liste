@@ -296,6 +296,14 @@ form.add.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align
 .members{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .members li{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:8px;background:var(--bg);font-size:14px}
 .members li span{flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.members .mhead{flex:1;display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.members .mhead b{flex:1;min-width:0;overflow-wrap:anywhere}
+.members .mbtn{padding:4px 10px;font-size:13px}
+.members li.medit{flex-direction:column;align-items:stretch}
+.members .mtools{display:grid;gap:6px;padding-top:6px}
+.members .mtools input,.members .mtools select{width:100%;min-width:0;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.members .mtools .row{display:flex;flex-wrap:wrap;gap:6px}
+.members li.mgone b{color:var(--muted)}
 .filepick{display:block;text-align:center;padding:12px;border-radius:8px;background:var(--accent);color:#fff;font:800 15px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 .item .note{display:flex;flex-wrap:wrap;gap:2px 8px}
 .swipe{position:relative;overflow:hidden;border-top:1px solid var(--line)}

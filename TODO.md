@@ -47,6 +47,8 @@
 - [ ] [P1] Am echten Handy testen (v190/v193): Fotos und Anhänge, Rezept-Links, Wischen und Tippen mit dem Finger, Tastatur (Fenster, Filter, Zahlen, Satz-Felder, Abrechnen in Handy-Breite in Chrome getestet)
 - [ ] [P2] Am Handy prüfen: offene Satz-Zeile passt in die Karte, bei schmalem Handy ✓ und × in zweiter Zeile (v194)
 - [ ] [P2] Am Handy testen: ▾-Menü in allen Vorschlagsfeldern (Bezahlt von, Für, Geschäft, Person, Zustand, Seltenheit, Eintrag hinzufügen); offene Belege verrechnet, ohne Namen abgeschlossener Belege (v195)
+- [ ] [P1] Firestore-Regel aus dem README veröffentlichen (Admin weitergeben, v196)
+- [ ] [P2] Mit echten Handys testen: Unicorn und Kati zusammenführen, umbenennen, Mitglied entfernen, Admin weitergeben, eigener Namenswechsel (v196)
 
 - [ ] [P3] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] [P3] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
