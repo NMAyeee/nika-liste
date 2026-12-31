@@ -283,6 +283,18 @@ div.add button.ghost.armed{background:var(--accent);color:#fff;border-color:var(
 .addsheet{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:16;width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;background:var(--bg);border-radius:16px;padding:12px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
 .addsheet form.add{margin-top:0}
 .sheethead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sheethead h3{flex:1;min-width:0}
+.xbtn,.sheethead button.xbtn,form.add .sheethead button.xbtn{flex:none;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink);font:400 24px/1 system-ui,sans-serif;cursor:pointer}
+.xbtn:hover,form.add .sheethead button.xbtn:hover{border-color:var(--accent);color:var(--accent)}
+details.setsec{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+details.setsec>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;cursor:pointer;font:800 14px "Nunito Sans",system-ui,sans-serif}
+details.setsec>summary::-webkit-details-marker{display:none}
+details.setsec>summary::after{content:"▸";color:var(--muted)}
+details.setsec[open]>summary::after{content:"▾"}
+details.setsec[open]{padding:0 12px 12px}
+details.setsec[open]>summary{margin:0 -12px}
+details.setsec>*+*{margin-top:8px}
+details.setsec.danger>summary{color:var(--accent)}
 form.add .sheethead button.ghost{padding:6px 12px;font-size:13px}
 .sheethead button.ghost{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 .swipe .item.held{background:var(--accent-soft)}
@@ -715,6 +727,16 @@ form.add.beditor input{background:var(--surface)}
 .tile.new{border-style:dashed}
 .tile .ts{font:700 11px "Nunito Sans",system-ui,sans-serif;opacity:.75}
 .pickopts{width:100%;max-width:640px;margin:10px auto 0}
+.pickbar,.pickpanel,.pickact{width:100%;max-width:640px;margin-left:auto;margin-right:auto}
+.pickbar{display:flex;gap:8px;align-items:stretch;margin-top:12px}
+.picker .pickbar input[type="search"]{flex:1;min-width:0;width:auto;margin:0}
+.pickbtn{flex:none;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.pickbtn.on{border-color:var(--accent);color:var(--accent)}
+.pbadge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;text-align:center}
+.pickpanel{display:grid;gap:8px;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.pickpanel .pickopts,.pickpanel .aitools,.pickpanel .pickhelp{margin:0;max-width:none}
+.pickpanel>.ghost{justify-self:start;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
+.pickact{margin-top:8px;font-size:13px;color:var(--muted)}
 .pickhint{margin:28px auto;max-width:36ch;text-align:center;font-size:13px;color:var(--muted)}
 form.add input,form.add select,form.add textarea,div.add input,div.add select,div.add textarea,.addsheet input,.addsheet select{min-width:0;max-width:100%}
 .addsheet,.addsheet *{overflow-wrap:anywhere}
@@ -725,7 +747,7 @@ form.add .duerow.three input[type="time"]{width:100%}
   #root{max-width:1600px}
   .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:0 24px;align-items:start}
   .fab{right:max(16px,calc(50% - 784px))}
-  .pickhead,.picker input[type="search"],.pickhelp,.pickbody,.picker .aitools,.pickopts{width:100%;max-width:1600px;margin-left:auto;margin-right:auto}
+  .pickhead,.pickbody,.pickbar,.pickpanel,.pickact{width:100%;max-width:1600px;margin-left:auto;margin-right:auto}
   .rectiles{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
   .rectile b{font-size:16px}
   .quickadd{display:flex}

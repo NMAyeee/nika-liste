@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 197;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 198;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -1107,8 +1107,9 @@
   function sheetBox(close, label, kids, cls){
     return h('div', null, [h('div', {class:'backdrop', onclick: close}), h('div', {class:'addsheet' + (cls ? ' ' + cls : ''), role:'dialog', 'aria-label': label}, kids)]);
   }
+  function closeX(close){ return h('button', {type:'button', class:'xbtn', 'aria-label':'Schließen', title:'Schließen', text:'×', onclick: close}); }
   function sheetHead(title, close, btn){
-    return h('div', {class:'sheethead'}, [h('h3', {text: title}), h('button', {type:'button', class:'ghost', text: btn || 'Schließen', onclick: close})]);
+    return h('div', {class:'sheethead'}, [h('h3', {text: title}), btn ? h('button', {type:'button', class:'ghost', text: btn, onclick: close}) : closeX(close)]);
   }
   function euro(p){
     return (p % 1 ? p.toLocaleString('de-AT', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : p.toLocaleString('de-AT')) + ' €';
@@ -1369,9 +1370,9 @@
 
   // Tile picker (big +): tiles = remembered entries (most used first) plus entries on the list, by group.
   // Tap puts an entry on the list or takes it off again; a long press opens its details.
-  var picker = false, pickQ = '', detail = null, pickScroll = 0;
+  var picker = false, pickQ = '', detail = null, pickScroll = 0, pickPanel = '';
   function openPicker(){
-    picker = true; pickQ = ''; detail = null; status = '';
+    picker = true; pickQ = ''; detail = null; status = ''; pickPanel = '';
     render();
   }
   function closePicker(){ try { history.back(); } catch(e){ picker = false; render(); } }
@@ -1487,14 +1488,21 @@
         var s2 = $('pick-q'); if (s2) s2.focus();
       }});
     fill();
-    var onList = l.items.filter(function(i){ return !i.d; }).length;
+    var onList = l.items.filter(function(i){ return !i.d; }).length, ai = aiTools();
+    // Only search stays visible; filters and the AI / barcode tools fold out, an active filter shows a line to reset it.
+    var labels = {c: '', n: 'Name A–Z', t: 'Zuletzt gekauft'}, act = [labels[po.s] || '', po.f === 'on' ? 'Auf der Liste' : po.f === 'off' ? 'Nicht auf der Liste' : '',
+      po.c && cats.length ? (po.c === '~' ? 'Ohne Kategorie' : po.c) : '', po.bc && cats.length ? 'nach Kategorie' : ''].filter(Boolean);
+    var panelBtn = function(id, label){ return h('button', {type:'button', class:'pickbtn' + (pickPanel === id ? ' on' : ''), 'aria-expanded': String(pickPanel === id),
+      onclick: function(){ pickPanel = pickPanel === id ? '' : id; render(); }}, [h('span', {text: label}), id === 'f' && act.length ? h('b', {class:'pbadge', text: String(act.length)}) : null]); };
+    var reset = function(){ po = {s: 'c', f: '', c: '', bc: false}; lsSet(KEY + ':pick', JSON.stringify(po)); render(); };
     return h('div', {class:'picker', role:'dialog', 'aria-label':'Eintrag wählen'}, [
       h('div', {class:'pickhead'}, [h('div', null, [h('h3', {text:'Eintrag wählen'}), h('small', {text: l.t + ' · ' + onList + ' auf der Liste'})]),
         h('button', {type:'button', class:'editbtn on', text:'✓ Fertig', onclick: closePicker})]),
-      search,
-      aiTools(),
-      opts,
-      h('p', {class:'pickhelp', text:'Tippen = auf die Liste / wieder runter · lange drücken = Anzahl, Person, Notiz'}),
+      h('div', {class:'pickbar'}, [search, panelBtn('f', 'Filter'), ai ? panelBtn('ai', 'KI & Scan') : null]),
+      pickPanel === 'f' ? h('div', {class:'pickpanel'}, [opts, act.length ? h('button', {type:'button', class:'ghost', text:'Zurücksetzen', onclick: reset}) : null,
+        h('p', {class:'pickhelp', text:'Tippen = auf die Liste / wieder runter · lange drücken = Anzahl, Person, Notiz, Favorit'})]) : null,
+      pickPanel === 'ai' && ai ? h('div', {class:'pickpanel'}, [ai]) : null,
+      pickPanel !== 'f' && act.length ? h('p', {class:'pickact'}, [document.createTextNode('Gefiltert: ' + act.join(' · ') + ' '), h('button', {type:'button', class:'nicklink', text:'Zurücksetzen', onclick: reset})]) : null,
       body]);
   }
   function favBtn(l, n){
@@ -1519,7 +1527,7 @@
           detail = null; changed();
         }}, [h('div', {class:'sheethead'}, [h('h3', {text: ex ? 'Auf der Liste' : 'Hinzufügen'}),
             favBtn(l, detail.n),
-            h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})])]
+            closeX(close)])]
           .concat(formBody(f, l), [h('div', {class:'row'}, [
             ex ? h('button', {type:'button', class:'ghost', text:'Von der Liste nehmen', onclick: function(){ detail = null; togglePick(l, {n: ex.n}); }})
                : h('button', {type:'button', class:'ghost', text:'Abbrechen', onclick: close}),
@@ -3942,6 +3950,14 @@
     if (k === 'shop' && !l.remember){ l.remember = true; p.remember = true; rememberExisting(l); }
     push(l, p);
   }
+  // Settings sections fold away; which ones are open is kept per device.
+  function setSec(id, title, kids){
+    kids = kids.filter(Boolean); if (!kids.length) return null;
+    var open = parse(lsGet(KEY + ':setsec')) || {};
+    return h('details', {class:'setsec' + (id === 'del' ? ' danger' : ''), open: !!open[id], ontoggle: function(e){
+      var o = parse(lsGet(KEY + ':setsec')) || {}; if (e.target.open) o[id] = 1; else delete o[id]; lsSet(KEY + ':setsec', JSON.stringify(o));
+    }}, [h('summary', {text: title})].concat(kids));
+  }
   function listSettings(l){
     return h('div', {class:'add'}, [
       h('h3', {text:'Name der Liste'}),
@@ -3950,13 +3966,13 @@
       h('h3', {text:'Art der Liste'}),
       h('p', {class:'hint', text: kindHint(l)}),
       kindSelect('list-kind', l.k, function(e){ setKind(l, e.target.value); changed('Art: ' + kind(l).t); }),
-      kind(l).remember ? rememberBox(l) : null,
-      rem(l) ? holidayBox() : null,
-      kind(l).due ? reminderBox() : null,
-      aiUsageBox(),
-      actHistory(l),
-      shareBox(l),
-      h('h3', {text:'Kopieren und Vorlagen'}),
+      setSec('fn', 'Einträge und Funktionen', [kind(l).remember ? rememberBox(l) : null, rem(l) ? holidayBox() : null, kind(l).due ? reminderBox() : null]),
+      setSec('share', l.shared ? 'Teilen und Mitglieder' : 'Teilen', [shareBox(l),
+        l.shared && !l.owner ? h('button', {type:'button', class:'ghost', text:'Mich als Admin festlegen', onclick: function(){
+          l.owner = myUid(); push(l, {owner: l.owner}); changed('Du bist Admin dieser Liste und kannst sie für alle löschen');
+        }}) : null]),
+      setSec('log', 'Verlauf und KI-Nutzung', [actHistory(l), aiUsageBox()]),
+      setSec('copy', 'Kopieren, Vorlagen und Archiv', [
       h('div', {class:'row'}, [
         h('button', {type:'button', class:'ghost', text:'Liste duplizieren', onclick: function(){
           var nl = copyList(l, l.t + ' (Kopie)'); data.lists.push(nl); data.current = nl.id; mode = ''; changed('Kopie angelegt');
@@ -3969,22 +3985,19 @@
       (data.templates || []).length ? h('ul', {class:'members'}, data.templates.map(function(t, ix){
         return h('li', null, [h('b', {text: t.t}), h('span', {text: t.items.length + ' Einträge'}),
           confirmBtn('tpl:' + ix, '×', 'Löschen?', 'attdel', function(){ data.templates.splice(ix, 1); changed('Vorlage gelöscht'); })]); })) : null,
-      h('h3', {text:'Archiv'}),
       h('button', {type:'button', class:'ghost', text:'Liste archivieren', onclick: function(){
         l.archived = true;
         var next = data.lists.filter(function(x){ return !x.archived; })[0];
         if (next) data.current = next.id; else { var nl = blankList('Meine Liste'); data.lists.push(nl); data.current = nl.id; }
         mode = ''; changed('„' + l.t + '“ archiviert – in der Listen-Auswahl unter „Archiv“');
-      }}),
+      }})]),
+      setSec('del', 'Löschen', [
       confirmBtn('list', 'Liste löschen', l.shared ? 'Nur für mich löschen?' : 'Liste „' + l.t + '“ wirklich löschen?', 'danger', function(){
         data.lists = data.lists.filter(function(x){ return x !== l; });
         if (l.shared){ hide(l.shared); userListDel(l.shared); }
         mode = ''; changed('Liste gelöscht');
       }),
-      l.shared && l.owner && l.owner === myUid() ? confirmBtn('listall', 'Für alle löschen', 'Für alle Mitglieder löschen?', 'danger', function(){ deleteForAll(l); }) : null,
-      l.shared && !l.owner ? h('button', {type:'button', class:'ghost', text:'Mich als Admin festlegen', onclick: function(){
-        l.owner = myUid(); push(l, {owner: l.owner}); changed('Du bist Admin dieser Liste und kannst sie für alle löschen');
-      }}) : null
+      l.shared && l.owner && l.owner === myUid() ? confirmBtn('listall', 'Für alle löschen', 'Für alle Mitglieder löschen?', 'danger', function(){ deleteForAll(l); }) : null])
     ]);
   }
 
@@ -5259,7 +5272,7 @@
       if (collapsed[l.id + '/' + v.g]){ delete collapsed[l.id + '/' + v.g]; lsSet(KEY + ':collapsed', JSON.stringify(collapsed)); }
       changed(msg); toast(msg);
     }}, [h('div', {class:'sheethead'}, [h('h3', {text:'Eintrag hinzufügen'}),
-        h('button', {type:'button', class:'ghost', text:'Schließen', onclick: function(){ adding = null; prefill = null; render(); }})]),
+        closeX(function(){ adding = null; prefill = null; render(); })]),
       pre && pre.n ? null : aiTools()].concat(formBody(f, l), [h('button', {type:'submit', text:'Hinzufügen'}),
       status ? h('p', {class:'hint', text: status}) : null]));
   }
