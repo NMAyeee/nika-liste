@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 199;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 200;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -3413,8 +3413,10 @@
         .sort(function(a, b){ return (a.d ? 1 : 0) - (b.d ? 1 : 0) || (byCat ? catRank(l, a.n) - catRank(l, b.n) : 0) || (k.pri ? (a.pri || 9) - (b.pri || 9) : 0) || (k.due ? (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : 0 : 0); });
       var list = h('div', {class:'list'});
       shown.forEach(function(i){ list.appendChild(row(l, i)); });
-      if (!shown.length) list.appendChild(h('div', {class:'empty', text: !all.length ? 'Noch keine Einträge.' :
-        filter === 'done' ? 'Noch nichts erledigt.' : 'Alles erledigt.'}));
+      // an empty group offers its first entry right away
+      if (!shown.length) list.appendChild(!all.length && !mode ? h('div', {class:'empty'}, [h('span', {text:'Noch keine Einträge.'}),
+          h('button', {type:'button', class:'emptyadd', text: k.train ? '+ Erste Übung' : '+ Ersten Eintrag hinzufügen', onclick: function(){ openAdd(g.id); }})])
+        : h('div', {class:'empty', text: !all.length ? 'Noch keine Einträge.' : filter === 'done' ? 'Noch nichts erledigt.' : 'Alles erledigt.'}));
       var closed = !mode && !!collapsed[l.id + '/' + g.id];
       grid.appendChild(h('section', mode === 'groups' ? {'data-sort':'grp', 'data-key': g.id} : mode ? null : groupDrop(l, g),
         mode === 'groups' ? [groupHead(l, g, all.length), attEditor(l, g)]
