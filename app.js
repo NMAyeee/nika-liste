@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 196;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 197;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -1438,7 +1438,8 @@
       onpointerup: stop, onpointerleave: stop, onpointercancel: stop},
       [h('span', {class:'tl', 'aria-hidden':'true', text: isNew ? '+' : e.n.charAt(0).toUpperCase()}),
        h('span', {class:'tn', text: isNew ? 'Neu: ' + e.n : e.n}),
-       ex && qty(ex) > 1 ? h('span', {class:'tq', text: qty(ex) + '×'}) : null]);
+       ex && qty(ex) > 1 ? h('span', {class:'tq', text: qty(ex) + '×'}) : null,
+       !isNew && rem(l) && ((l.catalog || {})[catKey(e.n)] || {}).fav ? h('span', {class:'tf', 'aria-hidden':'true', text:'★'}) : null]);
   }
   function pickerPage(l){
     var body = h('div', {class:'pickbody'});
@@ -1496,6 +1497,11 @@
       h('p', {class:'pickhelp', text:'Tippen = auf die Liste / wieder runter · lange drücken = Anzahl, Person, Notiz'}),
       body]);
   }
+  function favBtn(l, n){
+    var c = rem(l) && (l.catalog || {})[catKey(n)];
+    return c ? h('button', {type:'button', class:'ghost favbtn' + (c.fav ? ' on' : ''), 'aria-pressed': String(!!c.fav), text: c.fav ? '★ Favorit' : '☆ Favorit',
+      onclick: function(){ toggleFav(l, n); }}) : null;
+  }
   function detailSheet(l){
     var ex = openItem(l, detail.n), f = fields(l, ex, 'd', groupFor(l, detail.g).id);
     if (!ex) f.name.value = detail.n;
@@ -1512,6 +1518,7 @@
           }
           detail = null; changed();
         }}, [h('div', {class:'sheethead'}, [h('h3', {text: ex ? 'Auf der Liste' : 'Hinzufügen'}),
+            favBtn(l, detail.n),
             h('button', {type:'button', class:'ghost', text:'Schließen', onclick: close})])]
           .concat(formBody(f, l), [h('div', {class:'row'}, [
             ex ? h('button', {type:'button', class:'ghost', text:'Von der Liste nehmen', onclick: function(){ detail = null; togglePick(l, {n: ex.n}); }})
@@ -3481,16 +3488,55 @@
           url, nm, h('button', {type:'submit', class:'ghost', text:'Link anheften'})])]);
   }
 
+  // "Schnell hinzufügen": favourites (★) first, then what is probably due – empty or low at home, or the usual
+  // interval between purchases (receipts and expenses) has passed; entries already on the list are left out.
+  function buyDays(l){
+    var out = {}, put = function(n, t){ var k = (n || '').trim().toLowerCase(); if (!k || !t) return; var d = Math.floor(t / 864e5); (out[k] = out[k] || {})[d] = 1; };
+    Object.keys(l.bills || {}).forEach(function(id){ var b = l.bills[id]; (b.items || []).forEach(function(x){ put(x.n, b.t); }); });
+    Object.keys(l.log || {}).forEach(function(id){ put(l.log[id].n, l.log[id].t); });
+    return out;
+  }
+  function quickList(l){
+    var cat = l.catalog || {}, days = buyDays(l), today = Math.floor(Date.now() / 864e5), favs = [], due = [];
+    Object.keys(cat).forEach(function(k){
+      var c = cat[k]; if (openItem(l, c.n)) return;
+      if (c.fav){ favs.push({c: c, why: ''}); return; }
+      if (c.st === 'out') return due.push({c: c, why: 'leer', s: 100});
+      if (c.st === 'low') return due.push({c: c, why: 'wenig', s: 90});
+      var ds = Object.keys(days[c.n.trim().toLowerCase()] || {}).map(Number).sort(function(x, y){ return x - y; });
+      if (ds.length < 3) return;
+      var every = (ds[ds.length - 1] - ds[0]) / (ds.length - 1), last = Math.max(ds[ds.length - 1], c.t ? Math.floor(c.t / 864e5) : 0), since = today - last;
+      if (every >= 1 && since >= every * 0.9) due.push({c: c, why: 'alle ' + Math.round(every) + ' Tage', s: 50 + since / every});
+    });
+    favs.sort(function(x, y){ return x.c.n.localeCompare(y.c.n, 'de'); });
+    due.sort(function(x, y){ return y.s - x.s; });
+    var out = favs.concat(due.slice(0, 8));
+    if (out.length) return out;
+    return catSorted(l).filter(function(c){ return !openItem(l, c.n); }).slice(0, 8).map(function(c){ return {c: c, why: ''}; });
+  }
+  function toggleFav(l, n){
+    var k = catKey(n), c = (l.catalog || {})[k]; if (!c) return;
+    c.fav = !c.fav; var p = {}; p['catalog.' + k + '.fav'] = c.fav; push(l, p);
+    changed(c.fav ? '„' + c.n + '“ ist ein Favorit' : '„' + c.n + '“ ist kein Favorit mehr');
+  }
   function oftenSection(l){
-    var list = rem(l) ? catSorted(l) : [];
+    if (!rem(l) || !Object.keys(l.catalog || {}).length) return null;
+    var list = quickList(l), hasFav = Object.keys(l.catalog).some(function(k){ return l.catalog[k].fav; });
     if (!list.length) return null;
     var key = l.id + '/__often', closed = !!collapsed[key];
     var toggle = h('button', {type:'button', class:'gtoggle', 'aria-expanded': String(!closed), onclick: function(){
       if (closed) delete collapsed[key]; else collapsed[key] = true;
       lsSet(KEY + ':collapsed', JSON.stringify(collapsed)); render();
-    }}, [h('span', {class:'caret', 'aria-hidden':'true', text: closed ? '▸' : '▾'}), h('span', {text:'Öfter gekauft'})]);
+    }}, [h('span', {class:'caret', 'aria-hidden':'true', text: closed ? '▸' : '▾'}), h('span', {text:'Schnell hinzufügen'})]);
+    var chips = quickChips(l, list.map(function(x){ return x.c; }));
+    chips.forEach(function(el, ix){
+      var x = list[ix];
+      if (x.c.fav) el.insertBefore(h('span', {class:'qf', 'aria-hidden':'true', text:'★'}), el.firstChild);
+      if (x.why){ el.appendChild(h('span', {class:'qw', text: x.why})); el.setAttribute('aria-label', el.getAttribute('aria-label') + ', ' + x.why); }
+    });
     return h('section', {class:'often'}, [h('h2', null, [toggle, h('span', {text: String(list.length)})]),
-      closed ? null : h('div', {class:'quick'}, quickChips(l, list))]);
+      closed ? null : h('div', {class:'quick'}, chips),
+      closed || hasFav ? null : h('p', {class:'hint', text:'Favoriten ★: im +-Fenster ein Feld lange drücken und „☆ Favorit“ tippen.'})]);
   }
 
   function plainTitle(g, all){
@@ -3984,7 +4030,7 @@
         if (n) catOpen = true;
         changed(!l.remember ? 'Einträge werden nicht mehr gemerkt' : n ? 'Einträge werden gemerkt – ' + n + ' vorhandene übernommen' : 'Einträge werden gemerkt');
       }}),
-      h('span', null, [h('b', {text:'Einträge merken'}), h('small', {text:'Jeder Eintrag wird gespeichert und unter „Öfter gekauft“ und im +-Fenster zum schnellen Hinzufügen angeboten. Preis und Gruppe werden übernommen.'})])])];
+      h('span', null, [h('b', {text:'Einträge merken'}), h('small', {text:'Jeder Eintrag wird gespeichert und im +-Fenster und unter „Schnell hinzufügen“ angeboten (Favoriten und was bald fällig ist). Preis und Gruppe werden übernommen.'})])])];
     var miss = on ? unremembered(l).length : 0;
     if (miss) box.push(h('button', {type:'button', class:'ghost', text: miss + (miss === 1 ? ' vorhandenen Eintrag' : ' vorhandene Einträge') + ' merken',
       onclick: function(){ var n = rememberExisting(l); catOpen = true; changed(n + ' Einträge gemerkt'); }}));

@@ -49,6 +49,7 @@
 - [ ] [P2] Am Handy testen: ▾-Menü in allen Vorschlagsfeldern (Bezahlt von, Für, Geschäft, Person, Zustand, Seltenheit, Eintrag hinzufügen); offene Belege verrechnet, ohne Namen abgeschlossener Belege (v195)
 - [ ] [P1] Firestore-Regel aus dem README veröffentlichen (Admin weitergeben, v196)
 - [ ] [P2] Mit echten Handys testen: Unicorn und Kati zusammenführen, umbenennen, Mitglied entfernen, Admin weitergeben, eigener Namenswechsel (v196)
+- [ ] [P3] Am Handy testen: „Schnell hinzufügen“ statt „Öfter gekauft“: Favoriten ★ (im +-Fenster lange drücken), fällig nach leer/wenig und Kauf-Abstand aus Belegen (v197)
 
 - [ ] [P3] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] [P3] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
