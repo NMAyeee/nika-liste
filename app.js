@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 202;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 203;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -1122,6 +1122,8 @@
     add(myName(l));
     memberKeys(l).forEach(function(k){ add(memberName(l, k)); });
     l.items.forEach(function(i){ add(i.a); });
+    // plus the people on open receipts (settled ones are left out, like for the cost split)
+    Object.keys(l.bills || {}).forEach(function(k){ var b = l.bills[k]; if (!b.open) return; add(b.a); (b.items || []).forEach(function(x){ add(x.w); }); });
     return out;
   }
   var costOpen = lsGet(KEY + ':costs') === '1';

@@ -51,6 +51,7 @@
 - [ ] [P2] Mit echten Handys testen: Unicorn und Kati zusammenführen, umbenennen, Mitglied entfernen, Admin weitergeben, eigener Namenswechsel (v196)
 - [ ] [P3] Am Handy testen: „Schnell hinzufügen“ statt „Öfter gekauft“: Favoriten ★ (im +-Fenster lange drücken), fällig nach leer/wenig und Kauf-Abstand aus Belegen (v197)
 - [ ] [P3] Am Handy prüfen: × in Fenstern, Kachel-Seite mit Filter/KI & Scan zum Aufklappen, Bearbeiten → Liste in Abschnitten (v198)
+- [ ] [P3] Am Handy prüfen (v199–v203): Rückgängig nach Beleg abschließen/Abgerechnet, + Ersten Eintrag in leerer Gruppe, Wisch-Hinweis (verschwindet nach OK oder erstem Wischen), Lesbarkeit, Person-Vorschläge aus offenen Belegen
 
 - [ ] [P3] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] [P3] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy
