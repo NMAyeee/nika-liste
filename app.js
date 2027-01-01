@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 206;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 207;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -38,6 +38,12 @@
   if (!data.testRemoved){
     data.testRemoved = true;
     data.lists = data.lists.filter(function(x){ return x.t !== 'Testliste'; });
+    lsSet(KEY + ':data', JSON.stringify(data));
+  }
+  // Version 207: the same for groups – "Einkauf…" and "Später…" groups start pinned.
+  if (!data.gpinInit){
+    data.gpinInit = true;
+    data.lists.forEach(function(x){ (x.groups || []).forEach(function(g){ if (/^(einkauf|später)/i.test((g.t || '').trim())) g.pin = true; }); });
     lsSet(KEY + ':data', JSON.stringify(data));
   }
   // Version 206 added pins: the everyday lists ("Einkauf", "Später einkaufen") start pinned, all others may be archived once done.
@@ -445,6 +451,50 @@
     b.innerHTML = PIN_SVG;
     return b;
   }
+  // Groups: a pinned group stays; an unpinned one with everything done offers to close. Closed groups (g.closed = time)
+  // keep their entries and attachments in "Geschlossene Gruppen" at the bottom and reopen when an entry is added to them.
+  var gDoneAsked = {};
+  function openGroupId(l){ var g = l.groups.filter(function(x){ return !x.closed; })[0] || l.groups[0]; return g && g.id; }
+  function groupDone(l, g){
+    if (g.pin || g.closed || kind(l).train || gDoneAsked[l.id + '/' + g.id]) return false;
+    var its = l.items.filter(function(i){ return i.g === g.id; });
+    return its.length > 0 && its.every(function(i){ return i.d && !i.rep; });
+  }
+  function setGroupPin(l, g, on){
+    if (on) g.pin = true; else delete g.pin;
+    push(l, {groups: groupsDoc(l)}); changed(on ? 'Gruppe „' + g.t + '“ angepinnt' : 'Gruppe „' + g.t + '“ nicht mehr angepinnt');
+  }
+  function closeGroup(l, g, on){
+    if (on) g.closed = Date.now(); else delete g.closed;
+    push(l, {groups: groupsDoc(l)}); changed(on ? 'Gruppe „' + g.t + '“ geschlossen' : 'Gruppe „' + g.t + '“ wieder offen');
+    if (on) toast('Gruppe „' + g.t + '“ geschlossen', function(){ closeGroup(l, g, false); });
+  }
+  function groupPinBtn(l, g){
+    var b = h('button', {type:'button', class:'pinbtn' + (g.pin ? ' on' : ''), 'aria-pressed': String(!!g.pin), title: g.pin ? 'Angepinnt – tippen zum Lösen' : 'Gruppe anpinnen (bleibt immer)',
+      'aria-label': (g.pin ? 'Angepinnt: ' : 'Anpinnen: ') + g.t, onclick: function(e){ e.stopPropagation(); setGroupPin(l, g, !g.pin); }});
+    b.innerHTML = PIN_SVG;
+    return b;
+  }
+  function groupDoneRow(l, g){
+    if (!groupDone(l, g)) return null;
+    return h('div', {class:'gdonerow'}, [h('span', {text:'Alles erledigt – Gruppe schließen?'}),
+      h('button', {type:'button', text:'Schließen', onclick: function(){ closeGroup(l, g, true); }}),
+      h('button', {type:'button', class:'ghost', text:'Anpinnen', onclick: function(){ setGroupPin(l, g, true); }}),
+      h('button', {type:'button', class:'xbtn', 'aria-label':'Nicht jetzt', title:'Nicht jetzt', text:'×', onclick: function(){ gDoneAsked[l.id + '/' + g.id] = true; render(); }})]);
+  }
+  function closedGroups(l){
+    var cg = l.groups.filter(function(g){ return g.closed; });
+    if (!cg.length) return null;
+    var key = l.id + '/__closed', open = !!collapsed[key];
+    return h('section', {class:'closedsec'}, [h('h2', null, [h('button', {type:'button', class:'gtoggle', 'aria-expanded': String(open), onclick: function(){
+        if (open) delete collapsed[key]; else collapsed[key] = true; lsSet(KEY + ':collapsed', JSON.stringify(collapsed)); render();
+      }}, [h('span', {class:'caret', 'aria-hidden':'true', text: open ? '▾' : '▸'}), h('span', {text:'Geschlossene Gruppen'})]), h('span', {text: String(cg.length)})]),
+      open ? h('div', {class:'list'}, cg.map(function(g){
+        var n = l.items.filter(function(i){ return i.g === g.id; }).length;
+        return h('div', {class:'cgrow'}, [h('div', {class:'cgtxt'}, [h('b', {text: g.t}), h('small', {text: n + (n === 1 ? ' Eintrag' : ' Einträge') + ' · geschlossen am ' + new Date(g.closed).toLocaleDateString('de-AT')}), attRow(g)]),
+          h('button', {type:'button', class:'ghost', text:'Wieder öffnen', onclick: function(){ closeGroup(l, g, false); }})]);
+      })) : null]);
+  }
   function doneBanner(l){
     if (!listDone(l)) return null;
     return h('div', {class:'actbanner donebanner', role:'status'}, [h('div', null, [h('b', {text:'Alles erledigt'}), h('span', {text:'„' + l.t + '“ archivieren? Angepinnte Listen werden nie gefragt.'})]),
@@ -486,7 +536,7 @@
     return a.kind === 'link' ? {id: a.id, kind: 'link', name: a.name, url: a.url}
       : {id: a.id, kind: 'file', name: a.name, type: a.type || '', size: a.size || 0, n: a.n || 0};
   }
-  function groupsDoc(l){ return l.groups.map(function(g){ var x = {id: g.id, t: g.t, att: (g.att || []).map(attDoc)}; if (g.wd && g.wd.length) x.wd = g.wd; if (Array.isArray(g.ex)) x.ex = g.ex; if (g.sl && g.sl.length) x.sl = g.sl; if (g.off && g.off.length) x.off = g.off; if (g.once && g.once.length) x.once = g.once.slice(-30); return x; }); }
+  function groupsDoc(l){ return l.groups.map(function(g){ var x = {id: g.id, t: g.t, att: (g.att || []).map(attDoc)}; if (g.pin) x.pin = true; if (g.closed) x.closed = g.closed; if (g.wd && g.wd.length) x.wd = g.wd; if (Array.isArray(g.ex)) x.ex = g.ex; if (g.sl && g.sl.length) x.sl = g.sl; if (g.off && g.off.length) x.off = g.off; if (g.once && g.once.length) x.once = g.once.slice(-30); return x; }); }
 
   // Attachments: g.att = [{id, kind: 'link', name, url} | {id, kind: 'file', name, type, size, n}]. File bytes live in
   // IndexedDB on the phone; in shared lists also as base64 chunk docs lists/<id>-<k>, k < n (n = 0: not uploaded).
@@ -1464,7 +1514,7 @@
     return out;
   }
   function groupFor(l, gid){
-    var g = l.groups.filter(function(x){ return x.id === gid; })[0] || l.groups.filter(function(x){ return x.id === addGroup; })[0] || l.groups[0];
+    var g = l.groups.filter(function(x){ return x.id === gid; })[0] || l.groups.filter(function(x){ return x.id === addGroup && !x.closed; })[0] || l.groups.filter(function(x){ return !x.closed; })[0] || l.groups[0];
     if (!g){ g = {id: uid('g'), t: 'Allgemein'}; l.groups.push(g); push(l, {groups: groupsDoc(l)}); }
     return g;
   }
@@ -1792,7 +1842,7 @@
           if (!kind(l).bill){ status = 'Rechnung empfangen – lege zuerst eine Einkaufsliste an.'; return render(); }
           billing = true; scan = null; billVals = {}; adding = null; picker = false; render();
           if (!RECAPTCHA_KEY){ status = 'Rechnung empfangen – das Auslesen (KI) ist hier nicht eingerichtet.'; return render(); }
-          scanReceipt(l, file, data.billNew ? NEWG : l.groups[0] && l.groups[0].id);
+          scanReceipt(l, file, data.billNew ? NEWG : openGroupId(l));
         });
       });
     }).catch(function(){ status = 'Geteilte Datei nicht lesbar.'; render(); });
@@ -1804,7 +1854,7 @@
   // A receipt read via "Foto erkennen" or "Foto / PDF" goes to "Abrechnen", so ticked items get their price instead of new entries.
   function toBill(l, file, job){
     if (!(job && job.bg)){ aiAdd = null; aiText = ''; adding = null; picker = false; billing = true; }
-    scanReceipt(l, file, l.groups[0] && l.groups[0].id, false, job);
+    scanReceipt(l, file, openGroupId(l), false, job);
   }
   // Simple lists without AI: "2 l Milch, Brot und 500 g Mehl", one entry per line, or dictated ("zwei Liter Milch Brot").
   // Returns null when the text looks like more (recipe, long sentences): then the AI reads it.
@@ -3285,7 +3335,7 @@
     var trend = function(r){ r.tr.textContent = ''; var p = parseFloat(r.p.value); if (!r.last || isNaN(p)) return; var c = trendChip(p - r.last.p, r.last.t); if (c) r.tr.appendChild(c); };
     rows.forEach(function(r){ r.p.addEventListener('input', upd); r.q.addEventListener('input', upd); r.p.addEventListener('input', function(){ trend(r); }); trend(r); });
     upd();
-    var gs = bv('scan-group', scan ? scan.g : data.billNew ? NEWG : l.groups[0] && l.groups[0].id);
+    var gs = bv('scan-group', scan ? scan.g : data.billNew ? NEWG : openGroupId(l));
     var groupSel = keep(h('select', {id:'scan-group', 'aria-label':'Rechnung anheften an'}, [h('option', {value: NEWG, text:'als neue Gruppe ablegen (mit Rechnung)', selected: gs === NEWG}),
       h('option', {value:'', text:'nicht anheften', selected: gs === ''})].concat(
       l.groups.map(function(g){ return h('option', {value: g.id, text: 'an „' + g.t + '“ anheften', selected: g.id === gs}); }))));
@@ -3317,7 +3367,7 @@
           use.forEach(function(r, ix){
             if (r.i) r.spec = specOf(r.i, r.hx);   // the name may have been changed after the last render
             var pr = parseFloat(r.p.value), n = r.i ? r.i.vr || r.spec || r.i.n : (r.x.nn || r.x.n).trim(), q = parseInt(r.q.value, 10) > 1 ? parseInt(r.q.value, 10) : 1, w = normName(l, r.who.value);
-            var og = r.i ? r.i.g : scan && scan.g && scan.g !== NEWG ? scan.g : l.groups[0] && l.groups[0].id;
+            var og = r.i ? r.i.g : scan && scan.g && scan.g !== NEWG ? scan.g : openGroupId(l);
             bill.items.push({n: n, q: q, p: isNaN(pr) ? null : pr, w: w});
             if (ng && !(r.x && r.x.disc)){
               // Filed purchases stay as ticked entries of the new group, marked with the bill so they are not billed again.
@@ -3401,7 +3451,10 @@
     applyLook();
     var root = $('root'), l = cur(), k = kind(l), f = (filter === 'wish' && !k.wish) || (filter === 'today' && !k.due) ? 'all' : filter, td = today(), tv = !mode && k.train;
     // "Später kaufen" entries are kept out of the list, the count and the budget (shown in their own section).
-    var items = !mode && k.shop ? l.items.filter(function(i){ return !i.later; }) : l.items, open1 = items.filter(function(i){ return !i.bid; }), done = open1.filter(function(i){ return i.d; }).length;
+    var reopened = l.groups.filter(function(g){ return g.closed && l.items.some(function(i){ return i.g === g.id && !i.d; }); });
+    if (reopened.length){ reopened.forEach(function(g){ delete g.closed; }); push(l, {groups: groupsDoc(l)}); save(); }
+    var shut = {}; l.groups.forEach(function(g){ if (g.closed) shut[g.id] = true; });
+    var items = (!mode && k.shop ? l.items.filter(function(i){ return !i.later; }) : l.items).filter(function(i){ return mode === 'groups' || !shut[i.g]; }), open1 = items.filter(function(i){ return !i.bid; }), done = open1.filter(function(i){ return i.d; }).length;
     var byCat = k.shop && rem(l) && lsGet(KEY + ':bycat:' + l.id) === '1';
     var open = items.filter(function(i){ return !i.d && typeof i.p === 'number'; })
                     .reduce(function(s, i){ return s + cost(i); }, 0);
@@ -3489,6 +3542,7 @@
       if (!mode) root.appendChild(quickAdd(l));
       if (!mode && !MOUSE.matches && lsGet(KEY + ':swipehint') !== '1' && l.items.some(function(i){ return !i.d; })) root.appendChild(swipeHint(l));
       var grid = root.appendChild(h('div', mode === 'groups' ? {class:'groups', 'data-sbox':'grp', 'data-box':'g'} : {class:'groups'})); l.groups.forEach(function(g){
+      if (g.closed && mode !== 'groups') return;
       var all = items.filter(function(i){ return i.g === g.id; });
       var shown = all.filter(function(i){ return (f === 'all' || (f === 'wish' ? i.wish && !i.d : f === 'today' ? !i.d && !!i.due && i.due <= td : (f === 'done') === !!i.d)) && condMatch(l, i) && shopMatch(l, i); })
         .sort(function(a, b){ return (a.d ? 1 : 0) - (b.d ? 1 : 0) || (byCat ? catRank(l, a.n) - catRank(l, b.n) : 0) || (k.pri ? (a.pri || 9) - (b.pri || 9) : 0) || (k.due ? (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : 0 : 0); });
@@ -3502,8 +3556,9 @@
       grid.appendChild(h('section', mode === 'groups' ? {'data-sort':'grp', 'data-key': g.id} : mode ? null : groupDrop(l, g),
         mode === 'groups' ? [groupHead(l, g, all.length), attEditor(l, g)]
         : mode === 'items' ? [plainTitle(g, all), list]
-        : [groupTitle(l, g, all, closed), k.progress ? groupBar(all) : null, closed ? null : attRow(g), closed ? null : list]));
+        : [groupTitle(l, g, all, closed), groupDoneRow(l, g), k.progress ? groupBar(all) : null, closed ? null : attRow(g), closed ? null : list]));
     }); }
+    if (!mode && !homeOn(l)){ var cgs = closedGroups(l); if (cgs) grid.appendChild(cgs); }
 
     if (mode === 'groups') root.appendChild(groupAdd(l));
     if (!mode && !homeOn(l) && k.shop){
@@ -3673,6 +3728,7 @@
       h('span', {class: kind(l).progress && all.length && all.every(function(i){ return i.d; }) ? 'gfull' : null,
         text: (kind(l).train && (g.wd || []).length ? g.wd.map(function(x){ return WD[x]; }).join(' ') + ' · ' : '') + (closed && n ? n + (n === 1 ? ' Anhang · ' : ' Anhänge · ') : '') + groupCount(l, all)}),
       kind(l).train && all.some(function(i){ return i.d || i.sd; }) ? h('button', {type:'button', class:'gdone', text:'✓ Fertig', 'aria-label':'Training ' + g.t + ' fertig', onclick: function(){ finishTraining(l, all); }}) : null,
+      kind(l).train ? null : groupPinBtn(l, g),
       h('button', {type:'button', class:'gadd', 'aria-label':'Anhang zu ' + g.t + ' hinzufügen', text:'+', onclick: function(){ attFor = g.id; status = ''; render(); }})])]);
   }
 

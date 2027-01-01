@@ -373,6 +373,17 @@ form.add .duerow input[type="time"]{width:auto}
 .pinbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);opacity:.35;cursor:pointer}
 .pinbtn:hover{opacity:.8}
 .pinbtn.on{color:var(--accent);opacity:1}
+h2 .pinbtn{width:26px;height:26px}
+.gdonerow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;padding:8px 10px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft);font-size:13px;font-weight:700}
+.gdonerow span{flex:1;min-width:140px}
+.gdonerow button{flex:none;padding:6px 12px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
+.gdonerow button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.gdonerow button.xbtn{width:30px;height:30px;padding:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:50%;font:400 18px/1 system-ui,sans-serif}
+.cgrow{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
+.cgrow:first-child{border-top:0}
+.cgtxt{flex:1;min-width:0;display:grid;gap:2px}
+.cgtxt small{color:var(--muted);font-size:12px}
+.cgrow>.ghost{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
 .acthist summary{font-weight:700;cursor:pointer}
 .sheet .archive summary{padding:8px 12px;color:var(--muted);font-weight:700;cursor:pointer}
 .sheet .lrow.arch{display:flex;justify-content:space-between;align-items:center;gap:8px}
