@@ -1,6 +1,6 @@
 // Offline cache: app files cache-first (bump VERSION on every release); fonts, Firebase SDK and lib/ (PDF.js, QR-Code) cached on first use.
 // Firestore / auth traffic is not touched.
-var VERSION = 'v207';
+var VERSION = 'v208';
 var FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'nika-192.png', 'nika-512.png'];
 var DUE = 'nika-due';   // due to-dos mirrored by app.js + already notified ones
 var SHARE = 'nika-share';   // a file shared into the app (e.g. a receipt PDF), picked up by app.js after the redirect

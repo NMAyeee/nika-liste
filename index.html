@@ -373,7 +373,10 @@ form.add .duerow input[type="time"]{width:auto}
 .pinbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);opacity:.35;cursor:pointer}
 .pinbtn:hover{opacity:.8}
 .pinbtn.on{color:var(--accent);opacity:1}
-h2 .pinbtn{width:26px;height:26px}
+h2 .pinbtn{width:34px;height:34px;margin:-4px -2px}
+.costs .costhead{min-height:36px}
+button.billtop{min-height:36px;align-items:center}
+.pickact .nicklink{display:inline-block;padding:8px 4px}
 .gdonerow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;padding:8px 10px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft);font-size:13px;font-weight:700}
 .gdonerow span{flex:1;min-width:140px}
 .gdonerow button{flex:none;padding:6px 12px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
@@ -426,6 +429,7 @@ form.add .scanatts button.att{padding:6px 10px;border:1px solid var(--line);bord
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:3px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
 .tab{flex:1 0 auto;border:0;background:none;color:var(--muted);font:700 13px "Nunito Sans",system-ui,sans-serif;padding:8px 10px;border-radius:7px;white-space:nowrap;cursor:pointer}
 .tab[aria-selected="true"]{background:var(--accent);color:#fff}
+@media (max-width:400px){.tabs.scope .tab{padding:8px 5px;font-size:12px}}
 .catalog li .cn{flex:1;min-width:0;overflow-wrap:anywhere}
 .catalog .cpin{flex:none;width:84px;font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-align:right}
 .catalog .attdel{width:auto;padding:0 6px;background:none;border:0;color:var(--accent);font:700 16px/1 system-ui,sans-serif}
