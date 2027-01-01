@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 208;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 209;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -3581,8 +3581,9 @@
       })]));
     wideLayout(l, root);
     document.body.classList.toggle('pickopen', !!picker);
-    if (!mode && !viewer && !picker) root.appendChild(h('button', {type:'button', class:'fab', 'aria-label':'Eintrag hinzufügen', text:'+',
-      onclick: k.tiles ? openPicker : function(){ openAdd(''); }}));
+    // the plus is drawn, so it sits in the middle regardless of the font
+    if (!mode && !viewer && !picker) root.appendChild(h('button', {type:'button', class:'fab', 'aria-label':'Eintrag hinzufügen',
+      onclick: k.tiles ? openPicker : function(){ openAdd(''); }})).innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
     Object.keys(sel).forEach(function(id){ if (!l.items.some(function(x){ return x.id === id; })) delete sel[id]; });
     if (!mode && Object.keys(sel).length) root.appendChild(selBar(l));
     if (adding !== null) root.appendChild(addSheet(l));
