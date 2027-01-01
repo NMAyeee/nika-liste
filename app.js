@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 203;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 204;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -1230,7 +1230,7 @@
     return out;
   }
   // Monthly overview over all receipts: total, paid per person, the five biggest items.
-  function monthStats(l, all){
+  function monthData(all){
     var months = {};
     all.forEach(function(x){
       var d = new Date(x.b.t), key = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1);
@@ -1238,17 +1238,21 @@
       var sum = billTotal(x.b); m.total += sum; m.paid[x.b.a || '?'] = (m.paid[x.b.a || '?'] || 0) + sum;
       (x.b.items || []).forEach(function(it){ if (typeof it.p === 'number'){ var k = it.n.toLowerCase(); m.items[k] = m.items[k] || {n: it.n, v: 0}; m.items[k].v += it.p * (it.q || 1); } });
     });
-    var keys = Object.keys(months).sort().reverse();
-    if (!keys.length) return null;
-    return h('details', {class:'billdone'}, [h('summary', {text:'Auswertung pro Monat'})].concat(keys.slice(0, 12).map(function(k){
-      var m = months[k], top = Object.keys(m.items).map(function(x){ return m.items[x]; }).sort(function(a, b){ return b.v - a.v; }).slice(0, 5);
-      return h('div', {class:'month'}, [
-        h('div', {class:'billtop'}, [h('span', {text: m.t.toLocaleDateString('de-AT', {month:'long', year:'numeric'})}), h('b', {text: money(m.total)})]),
-        h('div', {class:'costline', text: Object.keys(m.paid).map(function(n){ return n + ' ' + money(m.paid[n]); }).join(' · ')}),
-        top.length ? h('div', {class:'costline', text: 'Am meisten: ' + top.map(function(t){ return t.n + ' ' + money(t.v); }).join(', ')}) : null]);
-    })));
+    return Object.keys(months).sort().reverse().map(function(k){ return months[k]; });
   }
-  var billsOpen = lsGet(KEY + ':bills') === '1', billOpenId = null, billEdit = null;
+  function monthView(ms){
+    finMonth = Math.max(0, Math.min(finMonth, ms.length - 1));
+    var m = ms[finMonth], top = Object.keys(m.items).map(function(x){ return m.items[x]; }).sort(function(a, b){ return b.v - a.v; }).slice(0, 5);
+    var nav = function(d, label, txt){ return h('button', {type:'button', class:'monthnav', 'aria-label': label, text: txt, disabled: finMonth + d < 0 || finMonth + d >= ms.length,
+      onclick: function(){ finMonth += d; render(); }}); };
+    return h('div', {class:'month'}, [
+      h('div', {class:'monthbar'}, [nav(1, 'Monat davor', '‹'), h('b', {text: m.t.toLocaleDateString('de-AT', {month:'long', year:'numeric'})}), nav(-1, 'Monat danach', '›')]),
+      h('div', {class:'billtop'}, [h('span', {text:'Gesamt'}), h('b', {text: money(m.total)})]),
+      h('div', {class:'costline', text:'Bezahlt: ' + Object.keys(m.paid).map(function(n){ return n + ' ' + money(m.paid[n]); }).join(' · ')}),
+      top.length ? h('div', {class:'costline', text:'Am meisten: ' + top.map(function(t){ return t.n + ' ' + money(t.v); }).join(', ')}) : null]);
+  }
+  // Finanzen: receipts, the monthly overview and the history in one card; open/closed and the tab are kept per device.
+  var billsOpen = (lsGet(KEY + ':fin') || lsGet(KEY + ':bills')) === '1', finTab = lsGet(KEY + ':fintab') || 'open', finMonth = 0, billOpenId = null, billEdit = null;
   // Open receipts stay editable: payer, shop and every line (name, quantity, price, for whom); lines can be added or removed.
   function billEditor(l, id, b){
     var lines = billEdit.items, close = function(){ billEdit = null; billVals = {}; render(); };
@@ -1289,17 +1293,24 @@
         var last = $('be-n' + (lines.length - 1)); if (last) last.focus(); }}),
       h('button', {type:'submit', text:'Speichern'})]);
   }
-  function billsCard(l){
+  function financeCard(l){
     var all = Object.keys(l.bills || {}).map(function(k){ return {id: k, b: l.bills[k]}; }).sort(function(a, b){ return (b.b.t || 0) - (a.b.t || 0); });
-    if (!all.length) return null;
-    var open = all.filter(function(x){ return x.b.open; }), closed = all.filter(function(x){ return !x.b.open; });
+    var old = logOpen(l).length > 0;
+    if (!all.length && !old) return null;
+    var open = all.filter(function(x){ return x.b.open; }), closed = all.filter(function(x){ return !x.b.open; }), ms = monthData(all);
     var net = netDebts([].concat.apply([], open.map(function(x){ return billDebts(l, x.b); })));
     var head = h('button', {type:'button', class:'costhead', 'aria-expanded': String(billsOpen), onclick: function(){
-      billsOpen = !billsOpen; billEdit = null; lsSet(KEY + ':bills', billsOpen ? '1' : '0'); render();
-    }}, [h('b', {text: open.length ? 'Offene Belege (' + open.length + ')' : 'Belege – alles bezahlt'}), h('span', {class:'caret', 'aria-hidden':'true', text: billsOpen ? '▾' : '▸'})]);
+      billsOpen = !billsOpen; billEdit = null; lsSet(KEY + ':fin', billsOpen ? '1' : '0'); render();
+    }}, [h('b', {text:'Finanzen'}), h('span', {class:'finsum', text: open.length ? open.length + ' offen' : ''}), h('span', {class:'caret', 'aria-hidden':'true', text: billsOpen ? '▾' : '▸'})]);
     var owed = net.map(function(d){
       return h('div', {class:'move'}, [h('b', {text: d.from}), document.createTextNode(' schuldet '), h('b', {text: d.to}), document.createTextNode(' ' + money(d.v))]); });
-    if (!billsOpen) return h('div', {class:'costs'}, [head].concat(owed.length ? owed : open.length ? [h('div', {class:'costline', text:'Niemand schuldet etwas.'})] : []));
+    var oldLine = old ? h('div', {class:'costline', text:'Ältere Ausgaben: ' + money(balance(l).total) + ' – unter „Verlauf“'}) : null;
+    if (!billsOpen) return h('div', {class:'costs fin'}, [head].concat(owed.length ? owed : [h('div', {class:'costline', text: open.length ? 'Niemand schuldet etwas.' : 'Alles bezahlt.'})], [oldLine]));
+    var tabs = [all.length ? ['open', 'Offen' + (open.length ? ' ' + open.length : '')] : null, ms.length ? ['month', 'Monat'] : null, closed.length || old ? ['hist', 'Verlauf'] : null].filter(Boolean);
+    if (!tabs.some(function(t){ return t[0] === finTab; })) finTab = tabs[0][0];
+    var tabBar = h('div', {class:'tabs fintabs', role:'tablist', 'aria-label':'Finanzen'}, tabs.map(function(t){
+      return h('button', {type:'button', class:'tab', role:'tab', 'aria-selected': String(finTab === t[0]), text: t[1], onclick: function(){
+        finTab = t[0]; billEdit = null; lsSet(KEY + ':fintab', finTab); render(); }}); }));
     var card = function(x){
       var b = x.b, debts = billDebts(l, b), det = billOpenId === x.id;
       var when = new Date(b.t).toLocaleDateString('de-AT', {weekday:'short', day:'2-digit', month:'2-digit'});
@@ -1332,8 +1343,11 @@
             delete l.bills[x.id]; var p = {}; p['bills.' + x.id] = DEL; push(l, p); changed('Beleg gelöscht');
           }) : null]) : null]);
     };
-    return h('div', {class:'costs'}, [head].concat(owed, open.map(card), [monthStats(l, all)],
-      closed.length ? [h('details', {class:'billdone'}, [h('summary', {text:'Abgeschlossen (' + closed.length + ')'})].concat(closed.slice(0, 20).map(card)))] : []));
+    var body = finTab === 'month' ? [monthView(ms)]
+      : finTab === 'hist' ? (closed.length ? [h('div', {class:'finsub', text:'Abgeschlossen'})].concat(closed.slice(0, 20).map(card)) : [])
+          .concat(old ? [h('div', {class:'finsub', text:'Ältere Ausgaben (vor den Belegen)'}), expenseCard(l)] : [])
+      : (owed.length ? owed : [h('div', {class:'costline', text: open.length ? 'Niemand schuldet etwas.' : 'Keine offenen Belege.'})]).concat(open.map(card));
+    return h('div', {class:'costs fin'}, [head, tabBar].concat(body));
   }
 
   var expOpen = lsGet(KEY + ':expenses') === '1';
@@ -3260,7 +3274,7 @@
           logAct(l, 'bill', bill.items.map(function(x){ return x.n; }));
           l.items = l.items.filter(function(i){ return !gone[i.id]; });
           push(l, p);
-          billsOpen = true; lsSet(KEY + ':bills', '1');
+          billsOpen = true; finTab = 'open'; lsSet(KEY + ':fin', '1'); lsSet(KEY + ':fintab', 'open');
           var rf = scan && scan.file, at = ng || tg;
           data.lastPayer = who; data.billNew = file; billing = false; scan = null; billVals = {};
           if (rf && at) addFile(l, at, rf);
@@ -3393,9 +3407,9 @@
       ls.style.top = Math.max(8, tb ? tb.getBoundingClientRect().bottom + 6 : 64) + 'px';
     }
     if (!mode && !homeOn(l)){
-      var bc = k.bill ? billsCard(l) : null, old = k.bill && logOpen(l).length ? expenseCard(l) : null;
-      var cc = bc || old ? null : k.price && k.who && !hasLog(l) ? costCard(l) : null;
-      [bc, old, cc].forEach(function(x){ if (x) root.appendChild(x); });
+      var fc = k.bill ? financeCard(l) : null;
+      var cc = fc ? null : k.price && k.who && !hasLog(l) ? costCard(l) : null;
+      [fc, cc].forEach(function(x){ if (x) root.appendChild(x); });
     }
     if (mode === 'list') root.appendChild(listSettings(l));
     if (mode === 'backup') root.appendChild(backup());
