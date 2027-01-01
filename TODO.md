@@ -54,6 +54,7 @@
 - [ ] [P3] Am Handy prüfen (v199–v203): Rückgängig nach Beleg abschließen/Abgerechnet, + Ersten Eintrag in leerer Gruppe, Wisch-Hinweis (verschwindet nach OK oder erstem Wischen), Lesbarkeit, Person-Vorschläge aus offenen Belegen
 - [ ] [P3] Am Handy prüfen: Karte „Finanzen“ mit Reitern Offen / Monat / Verlauf (v204)
 - [x] [P2] Am Handy testen: Rechnung aus der Spar-App an Nika-Liste teilen → Einkauf abrechnen liest sie (v205, evtl. App neu installieren); Text/Link teilen geht weiter
+- [ ] [P2] Am Handy prüfen: Einkauf und Später einkaufen angepinnt, erledigte andere Liste fragt „archivieren?“, Rechnung aus Spar-App landet in Einkauf (v206)
 
 - [ ] [P3] Push-Nachrichten über Cloud Function (andere Person fügt hinzu, „Ich bin im Geschäft“) – braucht Firebase CLI + Deploy
 - [ ] [P3] KI-Scans auf dem Server (Cloud Function), laufen auch bei geschlossener App weiter – braucht Firebase CLI + Deploy

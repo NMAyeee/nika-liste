@@ -365,6 +365,14 @@ form.add .duerow input[type="time"]{width:auto}
 .actbanner{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--ok);border-radius:12px;background:var(--ok-soft);color:var(--ink);font-size:14px}
 .actbanner > div{flex:1;min-width:0;display:grid;gap:2px}
 .actbanner button{flex:none;border:0;border-radius:8px;padding:8px 12px;background:var(--ok);color:#fff;font:800 13px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
+.donebanner{border-color:var(--accent);background:var(--accent-soft);flex-wrap:wrap}
+.donebanner > div span{font-size:13px;color:var(--muted)}
+.donebanner button{background:var(--accent)}
+.donebanner button.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.donebanner button.xbtn{width:32px;height:32px;padding:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:50%;font:400 20px/1 system-ui,sans-serif}
+.pinbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);opacity:.35;cursor:pointer}
+.pinbtn:hover{opacity:.8}
+.pinbtn.on{color:var(--accent);opacity:1}
 .acthist summary{font-weight:700;cursor:pointer}
 .sheet .archive summary{padding:8px 12px;color:var(--muted);font-weight:700;cursor:pointer}
 .sheet .lrow.arch{display:flex;justify-content:space-between;align-items:center;gap:8px}

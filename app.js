@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 205;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 206;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -38,6 +38,12 @@
   if (!data.testRemoved){
     data.testRemoved = true;
     data.lists = data.lists.filter(function(x){ return x.t !== 'Testliste'; });
+    lsSet(KEY + ':data', JSON.stringify(data));
+  }
+  // Version 206 added pins: the everyday lists ("Einkauf", "Später einkaufen") start pinned, all others may be archived once done.
+  if (!data.pinInit){
+    data.pinInit = true;
+    data.lists.forEach(function(x){ if (/^(einkauf|später)/i.test((x.t || '').trim())) x.pin = true; });
     lsSet(KEY + ':data', JSON.stringify(data));
   }
   function cur(){
@@ -413,6 +419,39 @@
       .filter(function(e){ return rootUid(l, e.u) !== rootUid(l, me) && e.t > seen[l.id]; }).sort(function(a, b){ return a.t - b.t; });
   }
   function actSeen(l){ var seen = parse(lsGet(KEY + ':actseen')) || {}; seen[l.id] = Date.now(); lsSet(KEY + ':actseen', JSON.stringify(seen)); }
+  // A list that is not pinned and has nothing left to do (all ticked, no repeating to-do, no open receipt) offers to be archived.
+  var doneAsked = {};
+  function listDone(l){
+    if (l.pin || l.archived || kind(l).train || doneAsked[l.id]) return false;
+    if (l.items.some(function(i){ return !i.d || i.rep; })) return false;
+    if (Object.keys(l.bills || {}).some(function(k){ return l.bills[k].open; })) return false;
+    return l.items.length > 0 || !!Object.keys(l.bills || {}).length || hasLog(l);
+  }
+  function archiveList(l){
+    l.archived = true;
+    var next = data.lists.filter(function(x){ return !x.archived; })[0];
+    if (next) data.current = next.id; else { var nl = blankList('Meine Liste'); data.lists.push(nl); data.current = nl.id; }
+    mode = ''; changed('„' + l.t + '“ archiviert – in der Listen-Auswahl unter „Archiv“');
+    toast('„' + l.t + '“ archiviert', function(){ delete l.archived; data.current = l.id; changed('„' + l.t + '“ wiederhergestellt'); });
+  }
+  function setPin(l, on){
+    if (on) l.pin = true; else delete l.pin;
+    changed(on ? '„' + l.t + '“ angepinnt – wird nie zum Archivieren vorgeschlagen' : '„' + l.t + '“ nicht mehr angepinnt');
+  }
+  var PIN_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-5-5 5-1-1 5-5-5-4 2-2 5 1 4-4z" fill="currentColor"/></svg>';
+  function pinBtn(l){
+    var b = h('button', {type:'button', class:'pinbtn' + (l.pin ? ' on' : ''), 'aria-pressed': String(!!l.pin), title: l.pin ? 'Angepinnt – tippen zum Lösen' : 'Anpinnen (bleibt immer)',
+      'aria-label': (l.pin ? 'Angepinnt: ' : 'Anpinnen: ') + l.t, onclick: function(e){ e.stopPropagation(); setPin(l, !l.pin); }});
+    b.innerHTML = PIN_SVG;
+    return b;
+  }
+  function doneBanner(l){
+    if (!listDone(l)) return null;
+    return h('div', {class:'actbanner donebanner', role:'status'}, [h('div', null, [h('b', {text:'Alles erledigt'}), h('span', {text:'„' + l.t + '“ archivieren? Angepinnte Listen werden nie gefragt.'})]),
+      h('button', {type:'button', text:'Archivieren', onclick: function(){ archiveList(l); }}),
+      h('button', {type:'button', class:'ghost', text:'Anpinnen', onclick: function(){ setPin(l, true); }}),
+      h('button', {type:'button', class:'xbtn', 'aria-label':'Nicht jetzt', title:'Nicht jetzt', text:'×', onclick: function(){ doneAsked[l.id] = true; render(); }})]);
+  }
   function actBanner(l){
     var news = actNews(l);
     if (!news.length) return null;
@@ -1730,11 +1769,15 @@
     if (d === 'add'){ if (k.tiles) openPicker(); else openAdd(''); }
     else if (d === 'dictate') openAiAdd(!!SR);
     else if (d === 'scan'){
-      if (!k.bill){ var sl = data.lists.filter(function(x){ return kind(x).bill; })[0]; if (sl){ data.current = sl.id; save(); } }
+      if (!k.bill){ var sl = billList(); if (sl){ data.current = sl.id; save(); } }
       billing = true; scan = null; billVals = {}; render();
     }
   }
   // A receipt shared from another app (e.g. a supermarket app): sw.js left it in the "nika-share" cache.
+  function billList(){
+    var b = data.lists.filter(function(x){ return !x.archived && kind(x).bill; });
+    return b.filter(function(x){ return x.pin; })[0] || b[0];
+  }
   function sharedFile(){
     if (!window.caches) return;
     caches.open('nika-share').then(function(c){
@@ -1744,7 +1787,7 @@
         return r.blob().then(function(b){
           c.delete('shared-file');
           var file = new File([b], name, {type: type || b.type});
-          if (!kind(cur()).bill){ var sl = data.lists.filter(function(x){ return kind(x).bill; })[0]; if (sl){ data.current = sl.id; save(); } }
+          if (!(cur().pin && kind(cur()).bill)){ var sl = billList(); if (sl){ data.current = sl.id; save(); } }
           var l = cur();
           if (!kind(l).bill){ status = 'Rechnung empfangen – lege zuerst eine Einkaufsliste an.'; return render(); }
           billing = true; scan = null; billVals = {}; adding = null; picker = false; render();
@@ -3419,7 +3462,7 @@
       if (other && dues.every(function(x){ return x.l !== l; })){ data.current = other.l.id; changed(); }
     }}, [h('b', {text: dues.length + (dues.length === 1 ? ' To-do fällig: ' : ' To-dos fällig: ')}),
       document.createTextNode(dues.slice(0, 4).map(function(x){ return x.i.n + (x.l !== l ? ' (' + x.l.t + ')' : ''); }).join(', ') + (dues.length > 4 ? ' …' : ''))]));
-    if (!mode){ var ab = actBanner(l); if (ab) root.appendChild(ab); }
+    if (!mode){ var ab = actBanner(l); if (ab) root.appendChild(ab); var db = doneBanner(l); if (db) root.appendChild(db); }
     // The list chooser drops down over the content, just below the list name, instead of pushing it down.
     if (showLists){
       var ls = listSheet(l), tb = root.querySelector('.listbtn');
@@ -3711,7 +3754,7 @@
     return h('div', {class:'sheet drop'}, [h('div', {'data-sbox':'list', 'data-box':'l'}, data.lists.filter(function(x){ return !x.archived; }).map(function(x){
       return h('div', {class:'lwrap', 'data-sort':'list', 'data-key': x.id}, [sortGrip('list', listMove), h('button', {type:'button', class:'lrow', 'aria-current': String(x === l), onclick: function(){
         data.current = x.id; showLists = false; openId = null; confirmKey = null; changed(); }},
-        [h('b', null, [h('i', {class:'ldot', style:'background:' + (ACCENTS[effLook(x).accent || ''] || ACCENTS[''])[1]}), document.createTextNode(x.t)]), h('span', {text: (x.k && x.k !== 'other' && KINDS[x.k] ? KINDS[x.k].t + ' · ' : '') + (x.shared ? 'geteilt · ' : '') + doneOf(x) + '/' + x.items.length})])]);
+        [h('b', null, [h('i', {class:'ldot', style:'background:' + (ACCENTS[effLook(x).accent || ''] || ACCENTS[''])[1]}), document.createTextNode(x.t)]), h('span', {text: (x.k && x.k !== 'other' && KINDS[x.k] ? KINDS[x.k].t + ' · ' : '') + (x.shared ? 'geteilt · ' : '') + doneOf(x) + '/' + x.items.length})]), pinBtn(x)]);
     }))].concat([h('form', {onsubmit: function(e){
       e.preventDefault();
       var t = name.value.trim(); if (!t) return;
@@ -3738,7 +3781,7 @@
     var per = {}, lists = {};
     data.lists.forEach(function(l){
       if (!l.shared) return;
-      lists[l.shared] = {t: l.t, arch: !!l.archived, priv: !!l.priv};
+      lists[l.shared] = {t: l.t, arch: !!l.archived, priv: !!l.priv, pin: !!l.pin};
       var x = {}; ['bycat', 'sf', 'cf'].forEach(function(f){ var v = lsGet(KEY + ':' + f + ':' + l.id); if (v) x[f] = v; });
       if (Object.keys(x).length) per[l.shared] = x;
     });
@@ -3775,8 +3818,9 @@
     Object.keys(ls).forEach(function(sid){
       var l = byShared(sid);
       if (!l && hidden.indexOf(sid) < 0 && /^[a-z0-9]{20,40}$/.test(sid)){
-        data.lists.push({id: uid('l'), t: ls[sid].t || 'Liste', groups: [], items: [], shared: sid, joining: true, archived: !!ls[sid].arch, priv: !!ls[sid].priv}); any = true;
-      } else if (l && newer && (!!l.archived !== !!ls[sid].arch || !!l.priv !== !!ls[sid].priv)){ l.archived = !!ls[sid].arch; l.priv = !!ls[sid].priv; any = true; }
+        data.lists.push({id: uid('l'), t: ls[sid].t || 'Liste', groups: [], items: [], shared: sid, joining: true, archived: !!ls[sid].arch, priv: !!ls[sid].priv, pin: !!ls[sid].pin}); any = true;
+      } else if (l && newer && (!!l.archived !== !!ls[sid].arch || !!l.priv !== !!ls[sid].priv || (ls[sid].pin !== undefined && !!l.pin !== !!ls[sid].pin))){
+        l.archived = !!ls[sid].arch; l.priv = !!ls[sid].priv; if (ls[sid].pin !== undefined){ if (ls[sid].pin) l.pin = true; else delete l.pin; } any = true; }
     });
     data.acctSids = Object.keys(ls);
     if (newer){
@@ -4013,6 +4057,8 @@
       h('h3', {text:'Art der Liste'}),
       h('p', {class:'hint', text: kindHint(l)}),
       kindSelect('list-kind', l.k, function(e){ setKind(l, e.target.value); changed('Art: ' + kind(l).t); }),
+      h('label', {class:'toggle', for:'list-pin'}, [h('input', {type:'checkbox', id:'list-pin', checked: !!l.pin, onchange: function(e){ setPin(l, e.target.checked); }}),
+        h('span', null, [h('b', {text:'Angepinnt'}), h('small', {text:'Bleibt immer. Nicht angepinnte Listen schlagen „Archivieren“ vor, sobald alles erledigt ist.'})])]),
       setSec('fn', 'Einträge und Funktionen', [kind(l).remember ? rememberBox(l) : null, rem(l) ? holidayBox() : null, kind(l).due ? reminderBox() : null]),
       setSec('share', l.shared ? 'Teilen und Mitglieder' : 'Teilen', [shareBox(l),
         l.shared && !l.owner ? h('button', {type:'button', class:'ghost', text:'Mich als Admin festlegen', onclick: function(){
@@ -4032,12 +4078,7 @@
       (data.templates || []).length ? h('ul', {class:'members'}, data.templates.map(function(t, ix){
         return h('li', null, [h('b', {text: t.t}), h('span', {text: t.items.length + ' Einträge'}),
           confirmBtn('tpl:' + ix, '×', 'Löschen?', 'attdel', function(){ data.templates.splice(ix, 1); changed('Vorlage gelöscht'); })]); })) : null,
-      h('button', {type:'button', class:'ghost', text:'Liste archivieren', onclick: function(){
-        l.archived = true;
-        var next = data.lists.filter(function(x){ return !x.archived; })[0];
-        if (next) data.current = next.id; else { var nl = blankList('Meine Liste'); data.lists.push(nl); data.current = nl.id; }
-        mode = ''; changed('„' + l.t + '“ archiviert – in der Listen-Auswahl unter „Archiv“');
-      }})]),
+      h('button', {type:'button', class:'ghost', text:'Liste archivieren', onclick: function(){ archiveList(l); }})]),
       setSec('del', 'Löschen', [
       confirmBtn('list', 'Liste löschen', l.shared ? 'Nur für mich löschen?' : 'Liste „' + l.t + '“ wirklich löschen?', 'danger', function(){
         data.lists = data.lists.filter(function(x){ return x !== l; });
@@ -4249,7 +4290,7 @@
       .concat([h('div', {'data-sbox':'list', 'data-box':'l'}, data.lists.filter(function(x){ return !x.archived; }).map(function(x){
       return h('div', {class:'lwrap', 'data-sort':'list', 'data-key': x.id}, [sortGrip('list', listMove), h('button', {type:'button', class:'lrow', 'aria-current': String(x === l), onclick: function(){ data.current = x.id; openId = null; confirmKey = null; sel = {}; changed(); }},
         [h('b', null, [h('i', {class:'ldot', style:'background:' + (ACCENTS[effLook(x).accent || ''] || ACCENTS[''])[1]}), document.createTextNode(x.t)]),
-         h('span', {text: doneOf(x) + '/' + x.items.length})])]);
+         h('span', {text: doneOf(x) + '/' + x.items.length})]), pinBtn(x)]);
     }))], [h('button', {type:'button', class:'ghost', text:'+ Neue Liste · Archiv', onclick: function(){ showLists = true; render(); }})]));
   }
   // Wide page: lists | (header across the whole width, below it the content and the cards on the right).
