@@ -1,8 +1,9 @@
 // Offline cache: app files cache-first (bump VERSION on every release); fonts, Firebase SDK and lib/ (PDF.js, QR-Code) cached on first use.
 // Firestore / auth traffic is not touched.
-var VERSION = 'v204';
+var VERSION = 'v205';
 var FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'nika-192.png', 'nika-512.png'];
 var DUE = 'nika-due';   // due to-dos mirrored by app.js + already notified ones
+var SHARE = 'nika-share';   // a file shared into the app (e.g. a receipt PDF), picked up by app.js after the redirect
 var RUNTIME = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|www\.gstatic\.com\/firebasejs\/)/;
 
 self.addEventListener('install', function(e){
@@ -10,11 +11,26 @@ self.addEventListener('install', function(e){
 });
 self.addEventListener('activate', function(e){
   e.waitUntil(caches.keys().then(function(keys){
-    return Promise.all(keys.filter(function(k){ return k !== VERSION && k !== DUE; }).map(function(k){ return caches.delete(k); }));
+    return Promise.all(keys.filter(function(k){ return k !== VERSION && k !== DUE && k !== SHARE; }).map(function(k){ return caches.delete(k); }));
   }).then(function(){ return self.clients.claim(); }));
 });
+// Share target (manifest): a file goes to the SHARE cache and the app opens with ?shared=file; text and links become ?title&text&url.
+function receiveShare(req){
+  return req.formData().then(function(fd){
+    var f = fd.get('file');
+    if (f && f.size){
+      return caches.open(SHARE).then(function(c){
+        return c.put('shared-file', new Response(f, {headers: {'Content-Type': f.type || 'application/octet-stream', 'X-Name': encodeURIComponent(f.name || 'Rechnung')}}));
+      }).then(function(){ return Response.redirect(self.registration.scope + '?shared=file', 303); });
+    }
+    var q = new URLSearchParams();
+    ['title', 'text', 'url'].forEach(function(k){ var v = fd.get(k); if (v) q.set(k, v); });
+    return Response.redirect(self.registration.scope + '?' + q.toString(), 303);
+  }).catch(function(){ return Response.redirect(self.registration.scope, 303); });
+}
 self.addEventListener('fetch', function(e){
   var url = e.request.url;
+  if (e.request.method === 'POST' && url.split('?')[0] === self.registration.scope + 'share'){ e.respondWith(receiveShare(e.request)); return; }
   if (e.request.method !== 'GET') return;
   if (url.indexOf(self.registration.scope) !== 0 && !RUNTIME.test(url)) return;
   e.respondWith(caches.match(e.request, {ignoreSearch: url.indexOf(self.registration.scope) === 0}).then(function(hit){

@@ -1,5 +1,5 @@
 (function(){
-  var APP_VERSION = 204;   // keep equal to VERSION in sw.js
+  var APP_VERSION = 205;   // keep equal to VERSION in sw.js
   var KEY = 'sammelliste', OLD = 'pkmn-sammelliste';
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); if (/^sammelliste:(theme|look|filter|bycat:|sf:|cf:)/.test(k)) prefsDirty(); return true; } catch(e){ return false; } }
@@ -1712,9 +1712,10 @@
       aiAdd = {err: 'Link nicht gelesen (' + aiErr(e) + ') – den Rezepttext kopieren und hier einfügen.'}; aiText = url; render();
     });
   }
-  // Launches from outside: share target (?title&text&url) and app shortcuts (?do=add|dictate|scan).
+  // Launches from outside: share target (?title&text&url, ?shared=file) and app shortcuts (?do=add|dictate|scan).
   function handleLaunch(){
     var q = new URLSearchParams(location.search), d = q.get('do'), shared = q.has('text') || q.has('url') || q.has('title');
+    if (q.get('shared') === 'file'){ try { history.replaceState(null, '', location.pathname); } catch(e){} return sharedFile(); }
     if (!shared && !d) return;
     try { history.replaceState(null, '', location.pathname); } catch(e){}
     var l = cur(), k = kind(l);
@@ -1732,6 +1733,26 @@
       if (!k.bill){ var sl = data.lists.filter(function(x){ return kind(x).bill; })[0]; if (sl){ data.current = sl.id; save(); } }
       billing = true; scan = null; billVals = {}; render();
     }
+  }
+  // A receipt shared from another app (e.g. a supermarket app): sw.js left it in the "nika-share" cache.
+  function sharedFile(){
+    if (!window.caches) return;
+    caches.open('nika-share').then(function(c){
+      return c.match('shared-file').then(function(r){
+        if (!r) return;
+        var name = decodeURIComponent(r.headers.get('X-Name') || 'Rechnung'), type = r.headers.get('Content-Type') || '';
+        return r.blob().then(function(b){
+          c.delete('shared-file');
+          var file = new File([b], name, {type: type || b.type});
+          if (!kind(cur()).bill){ var sl = data.lists.filter(function(x){ return kind(x).bill; })[0]; if (sl){ data.current = sl.id; save(); } }
+          var l = cur();
+          if (!kind(l).bill){ status = 'Rechnung empfangen – lege zuerst eine Einkaufsliste an.'; return render(); }
+          billing = true; scan = null; billVals = {}; adding = null; picker = false; render();
+          if (!RECAPTCHA_KEY){ status = 'Rechnung empfangen – das Auslesen (KI) ist hier nicht eingerichtet.'; return render(); }
+          scanReceipt(l, file, data.billNew ? NEWG : l.groups[0] && l.groups[0].id);
+        });
+      });
+    }).catch(function(){ status = 'Geteilte Datei nicht lesbar.'; render(); });
   }
   function openAiAdd(dictateNow){
     adding = null; aiAdd = {}; aiText = ''; status = ''; render();
